@@ -7,6 +7,8 @@ import {
   View,
 } from 'react-native';
 
+import * as Speech from 'expo-speech';
+
 import { processarComando } from '../../services/assistente';
 
 export default function HomeScreen() {
@@ -17,7 +19,12 @@ export default function HomeScreen() {
 
   function executarComando() {
     const resultado = processarComando(texto);
+
     setResposta(resultado);
+
+    Speech.speak(resultado, {
+      language: 'pt-BR',
+    });
   }
 
   return (

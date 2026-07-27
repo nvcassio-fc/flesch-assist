@@ -1,12 +1,31 @@
-export function processarComando(comando: string) {
+import {
+  cancelarEventoPorHorario,
+  criarEventoNatural,
+  listarEventosHoje,
+} from './agenda';
+
+export async function processarComando(comando: string) {
   const texto = comando.toLowerCase();
 
-  if (texto.includes('hoje')) {
-    return 'Hoje você tem diagnóstico do Gol às 9h e entrega da Captiva às 17h.';
+  if (
+    texto.includes('cancelar') ||
+    texto.includes('desmarcar') ||
+    texto.includes('excluir') ||
+    texto.includes('apagar')
+  ) {
+    return await cancelarEventoPorHorario(comando);
   }
 
   if (texto.includes('agendar')) {
-    return 'Compromisso agendado com sucesso.';
+    return await criarEventoNatural(comando);
+  }
+
+  if (
+    texto.includes('hoje') ||
+    texto.includes('agenda') ||
+    texto.includes('compromissos')
+  ) {
+    return await listarEventosHoje();
   }
 
   if (texto.includes('pesquisar')) {

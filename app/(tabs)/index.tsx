@@ -17,13 +17,15 @@ export default function HomeScreen() {
     'Olá Cassio, pronto para ajudar.'
   );
 
-  function executarComando() {
-    const resultado = processarComando(texto);
+  async function executarComando() {
+    const resultado = await processarComando(texto);
 
     setResposta(resultado);
 
     Speech.speak(resultado, {
       language: 'pt-BR',
+      pitch: 0.8,
+      rate: 0.9,
     });
   }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   StyleSheet,
   Text,
   TextInput,
@@ -9,24 +10,52 @@ import {
 
 import * as Speech from 'expo-speech';
 
+import { RenderizadorDeRespostas } from '../../components/respostas/RenderizadorDeRespostas';
 import { processarComando } from '../../services/assistente';
+import {
+  criarRespostaConversa,
+  RespostaAssistente,
+} from '../../types/resposta-assistente';
 
 export default function HomeScreen() {
   const [texto, setTexto] = useState('');
-  const [resposta, setResposta] = useState(
-    'Olá Cassio, pronto para ajudar.'
+  const [resposta, setResposta] = useState<RespostaAssistente>(
+    criarRespostaConversa('Olá Cassio, pronto para ajudar.')
   );
+  const [processando, setProcessando] = useState(false);
+  const [erro, setErro] = useState('');
 
   async function executarComando() {
-    const resultado = await processarComando(texto);
+    if (processando) {
+      return;
+    }
 
-    setResposta(resultado);
+    setProcessando(true);
+    setErro('');
 
-    Speech.speak(resultado, {
-      language: 'pt-BR',
-      pitch: 0.8,
-      rate: 0.9,
-    });
+    try {
+      const resultado = await processarComando(texto);
+
+      setResposta(resultado);
+
+      if (resultado.erro) {
+        setErro(resultado.texto);
+      } else {
+        setTexto('');
+      }
+
+      await Speech.stop();
+      Speech.speak(resultado.textoFalado, {
+        language: 'pt-BR',
+        pitch: 0.8,
+        rate: 0.9,
+      });
+    } catch (error) {
+      console.log('Erro na tela principal:', error);
+      setErro('Não consegui executar o comando. Tente novamente.');
+    } finally {
+      setProcessando(false);
+    }
   }
 
   return (
@@ -43,18 +72,25 @@ export default function HomeScreen() {
         style={styles.input}
         value={texto}
         onChangeText={setTexto}
+        editable={!processando}
       />
 
       <TouchableOpacity
-        style={styles.botao}
+        style={[styles.botao, processando && styles.botaoDesabilitado]}
         onPress={executarComando}
+        disabled={processando}
       >
-        <Text style={styles.textoBotao}>Executar</Text>
+        {processando ? (
+          <View style={styles.conteudoProcessando}>
+            <ActivityIndicator color="#000" />
+            <Text style={styles.textoBotao}>Processando...</Text>
+          </View>
+        ) : (
+          <Text style={styles.textoBotao}>Executar</Text>
+        )}
       </TouchableOpacity>
 
-      <View style={styles.resposta}>
-        <Text style={styles.textoResposta}>{resposta}</Text>
-      </View>
+      <RenderizadorDeRespostas resposta={resposta} erroExterno={erro} />
     </View>
   );
 }
@@ -96,7 +132,17 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 15,
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 12,
+  },
+
+  botaoDesabilitado: {
+    opacity: 0.65,
+  },
+
+  conteudoProcessando: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
 
   textoBotao: {
@@ -105,14 +151,4 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
 
-  resposta: {
-    backgroundColor: '#1A1F25',
-    padding: 20,
-    borderRadius: 15,
-  },
-
-  textoResposta: {
-    color: '#FFF',
-    fontSize: 16,
-  },
 });

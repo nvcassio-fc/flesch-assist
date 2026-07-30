@@ -8,33 +8,39 @@ import {
   View,
 } from 'react-native';
 
-import * as Speech from 'expo-speech';
-
 import { BotaoMicrofone } from '../../components/BotaoMicrofone';
+import { BotaoModoConversa } from '../../components/BotaoModoConversa';
 import { RenderizadorDeRespostas } from '../../components/respostas/RenderizadorDeRespostas';
 import { useEntradaVoz } from '../../hooks/use-entrada-voz';
 import { processarComando } from '../../services/assistente';
+import { sintetizadorDeVoz } from '../../services/sintese-voz';
 import {
   criarRespostaConversa,
   RespostaAssistente,
 } from '../../types/resposta-assistente';
+import {
+  ErroSinteseInterrompida,
+  SintetizadorDeVoz,
+} from '../../types/sintetizador-de-voz';
+
+const sintetizador: SintetizadorDeVoz = sintetizadorDeVoz;
 
 export default function HomeScreen() {
   const [texto, setTexto] = useState('');
   const [resposta, setResposta] = useState<RespostaAssistente>(
-    criarRespostaConversa('Olá Cassio, pronto para ajudar.')
+    criarRespostaConversa({
+      texto: 'Olá Cassio, pronto para ajudar.',
+      textoFalado: 'Olá Cassio, pronto para ajudar.',
+    })
   );
   const execucaoEmAndamentoRef = useRef(false);
-  const falaAtualRef = useRef(0);
+  const cancelarFalaAposProcessamentoRef = useRef(false);
   const executarComandoRef = useRef<
     (comando: string) => Promise<void>
   >(async () => {});
 
   const entradaVoz = useEntradaVoz({
-    interromperFala: async () => {
-      falaAtualRef.current += 1;
-      await Speech.stop();
-    },
+    sintetizadorDeVoz: sintetizador,
     aoRespostaDoSistema: setResposta,
     aoComandoReconhecido: async (comando) => {
       setTexto(comando);
@@ -52,10 +58,9 @@ export default function HomeScreen() {
     execucaoEmAndamentoRef.current = true;
     entradaVoz.cancelarEscuta();
     entradaVoz.marcarProcessando();
-    falaAtualRef.current += 1;
 
     try {
-      await Speech.stop();
+      await sintetizador.parar();
       const resultado = await processarComando(comando);
 
       setResposta(resultado);
@@ -64,44 +69,42 @@ export default function HomeScreen() {
         setTexto('');
       }
 
-      const idFala = falaAtualRef.current + 1;
-      falaAtualRef.current = idFala;
+      if (cancelarFalaAposProcessamentoRef.current) {
+        cancelarFalaAposProcessamentoRef.current = false;
+        entradaVoz.marcarOcioso();
+        execucaoEmAndamentoRef.current = false;
+        return;
+      }
+
       entradaVoz.marcarFalando();
 
-      Speech.speak(resultado.textoFalado, {
-        language: 'pt-BR',
-        pitch: 0.8,
-        rate: 0.9,
-        onDone: () => {
-          if (falaAtualRef.current === idFala) {
-            entradaVoz.marcarOcioso();
-          }
-        },
-        onStopped: () => {
-          if (falaAtualRef.current === idFala) {
-            entradaVoz.marcarOcioso();
-          }
-        },
-        onError: () => {
-          if (falaAtualRef.current !== idFala) {
-            return;
-          }
-
+      try {
+        await sintetizador.falar(resultado.textoFalado);
+        entradaVoz.notificarTtsConcluido();
+      } catch (erro) {
+        if (erro instanceof ErroSinteseInterrompida) {
+          entradaVoz.notificarTtsInterrompido();
+        } else {
           setResposta(
-            criarRespostaConversa(
-              'Não consegui reproduzir a resposta em voz alta.'
-            )
+            criarRespostaConversa({
+              texto: 'Não consegui reproduzir a resposta em voz alta.',
+              textoFalado: 'Não consegui reproduzir a resposta em voz alta.',
+              erro: true,
+            })
           );
           entradaVoz.marcarErro();
-        },
-      });
-      execucaoEmAndamentoRef.current = false;
+        }
+      } finally {
+        execucaoEmAndamentoRef.current = false;
+      }
     } catch (error) {
       console.log('Erro na tela principal:', error);
       setResposta(
-        criarRespostaConversa(
-          'Não consegui executar o comando. Tente novamente.'
-        )
+        criarRespostaConversa({
+          texto: 'Não consegui executar o comando. Tente novamente.',
+          textoFalado: 'Não consegui executar o comando. Tente novamente.',
+          erro: true,
+        })
       );
       entradaVoz.marcarErro();
       execucaoEmAndamentoRef.current = false;
@@ -145,6 +148,19 @@ export default function HomeScreen() {
       <BotaoMicrofone
         estado={entradaVoz.estado}
         aoPressionar={entradaVoz.iniciarEscuta}
+        desabilitado={entradaVoz.modoConversaAtivo}
+      />
+
+      <BotaoModoConversa
+        ativo={entradaVoz.modoConversaAtivo}
+        estado={entradaVoz.estado}
+        aoIniciar={entradaVoz.iniciarModoConversa}
+        aoEncerrar={() => {
+          if (entradaVoz.estado === 'processando') {
+            cancelarFalaAposProcessamentoRef.current = true;
+          }
+          void entradaVoz.encerrarModoConversa(true);
+        }}
       />
 
       {entradaVoz.estado === 'escutando' &&

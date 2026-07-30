@@ -12,6 +12,7 @@ import { EstadoVoz } from '../types/estado-voz';
 type PropriedadesBotaoMicrofone = {
   estado: EstadoVoz;
   aoPressionar: () => void;
+  desabilitado?: boolean;
 };
 
 const APRESENTACAO: Record<
@@ -52,9 +53,11 @@ const APRESENTACAO: Record<
 export function BotaoMicrofone({
   estado,
   aoPressionar,
+  desabilitado = false,
 }: PropriedadesBotaoMicrofone) {
   const apresentacao = APRESENTACAO[estado];
-  const desabilitado = estado === 'processando';
+  const botaoDesabilitado =
+    desabilitado || estado === 'processando';
 
   return (
     <TouchableOpacity
@@ -63,10 +66,10 @@ export function BotaoMicrofone({
       style={[
         styles.botao,
         { backgroundColor: apresentacao.cor },
-        desabilitado && styles.desabilitado,
+        botaoDesabilitado && styles.desabilitado,
       ]}
       onPress={aoPressionar}
-      disabled={desabilitado}
+      disabled={botaoDesabilitado}
     >
       {estado === 'processando' ? (
         <ActivityIndicator color="#FFF" />

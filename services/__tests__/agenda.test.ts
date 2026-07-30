@@ -582,7 +582,7 @@ describe('assistente', () => {
     ).resolves.toEqual({
       tipo: 'conversa',
       texto: MENSAGEM_ERRO_PROCESSAMENTO,
-      textoFalado: MENSAGEM_ERRO_PROCESSAMENTO,
+      textoFalado: 'Não consegui processar esse comando agora.',
       erro: true,
     });
   });

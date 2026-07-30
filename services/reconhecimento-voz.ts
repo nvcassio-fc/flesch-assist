@@ -16,6 +16,10 @@ export function solicitarPermissaoDeVoz() {
   return ExpoSpeechRecognitionModule.requestPermissionsAsync();
 }
 
+export function consultarPermissaoDeVoz() {
+  return ExpoSpeechRecognitionModule.getPermissionsAsync();
+}
+
 export function reconhecimentoDeVozDisponivel() {
   return ExpoSpeechRecognitionModule.isRecognitionAvailable();
 }

@@ -17,7 +17,10 @@ export async function processarComando(comando: string) {
     const texto = comando.trim().toLowerCase();
 
     if (!texto) {
-      return criarRespostaConversa('Digite um comando para eu executar.');
+      return criarRespostaConversa({
+        texto: 'Digite um comando para eu executar.',
+        textoFalado: 'Diga ou digite um comando.',
+      });
     }
 
     if (/\b(opção|opcao)\s*\d+\b/i.test(texto)) {
@@ -79,16 +82,22 @@ export async function processarComando(comando: string) {
     }
 
     if (texto.includes('pesquisar')) {
-      return criarRespostaConversa(
-        'Iniciando pesquisa técnica automotiva...'
-      );
+      return criarRespostaConversa({
+        texto: 'Iniciando pesquisa técnica automotiva...',
+        textoFalado: 'Iniciando pesquisa técnica automotiva.',
+      });
     }
 
-    return criarRespostaConversa(
-      'Desculpe, ainda não entendi esse comando.'
-    );
+    return criarRespostaConversa({
+      texto: 'Desculpe, ainda não entendi esse comando.',
+      textoFalado: 'Desculpe, ainda não entendi esse comando.',
+    });
   } catch (error) {
     console.log('Erro ao processar comando:', error);
-    return criarRespostaConversa(MENSAGEM_ERRO_PROCESSAMENTO);
+    return criarRespostaConversa({
+      texto: MENSAGEM_ERRO_PROCESSAMENTO,
+      textoFalado: 'Não consegui processar esse comando agora.',
+      erro: true,
+    });
   }
 }

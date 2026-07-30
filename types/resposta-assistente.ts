@@ -7,7 +7,10 @@ import {
 } from './resultado-agenda';
 
 type RespostaAssistenteBase = {
+  // Campo visual da camada atual de apresentação.
   texto: string;
+  // Campo falado intermediário. Deve ser sempre definido explicitamente
+  // enquanto não existem canais de apresentação independentes.
   textoFalado: string;
   erro: boolean;
 };
@@ -26,11 +29,21 @@ export type RespostaAgenda = RespostaAssistenteBase & {
 
 export type RespostaAssistente = RespostaConversa | RespostaAgenda;
 
-export function criarRespostaConversa(texto: string): RespostaConversa {
+type DadosRespostaConversa = {
+  texto: string;
+  textoFalado: string;
+  erro?: boolean;
+};
+
+export function criarRespostaConversa({
+  texto,
+  textoFalado,
+  erro = false,
+}: DadosRespostaConversa): RespostaConversa {
   return {
     tipo: 'conversa',
     texto,
-    textoFalado: texto,
-    erro: texto.toLowerCase().startsWith('não consegui'),
+    textoFalado,
+    erro,
   };
 }

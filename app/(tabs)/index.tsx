@@ -15,6 +15,10 @@ import { useEntradaVoz } from '../../hooks/use-entrada-voz';
 import { processarComando } from '../../services/assistente';
 import { sintetizadorDeVoz } from '../../services/sintese-voz';
 import {
+  criarIdSessao,
+  OrigemComando,
+} from '../../types/ferramentas/contexto-global';
+import {
   criarRespostaConversa,
   RespostaAssistente,
 } from '../../types/resposta-assistente';
@@ -35,8 +39,9 @@ export default function HomeScreen() {
   );
   const execucaoEmAndamentoRef = useRef(false);
   const cancelarFalaAposProcessamentoRef = useRef(false);
+  const [sessaoId] = useState(criarIdSessao);
   const executarComandoRef = useRef<
-    (comando: string) => Promise<void>
+    (comando: string, origem?: OrigemComando) => Promise<void>
   >(async () => {});
 
   const entradaVoz = useEntradaVoz({
@@ -44,13 +49,16 @@ export default function HomeScreen() {
     aoRespostaDoSistema: setResposta,
     aoComandoReconhecido: async (comando) => {
       setTexto(comando);
-      await executarComandoRef.current(comando);
+      await executarComandoRef.current(comando, 'voz');
     },
   });
 
   const processando = entradaVoz.estado === 'processando';
 
-  async function executarComando(comando: string) {
+  async function executarComando(
+    comando: string,
+    origem: OrigemComando = 'texto'
+  ) {
     if (execucaoEmAndamentoRef.current) {
       return;
     }
@@ -61,7 +69,10 @@ export default function HomeScreen() {
 
     try {
       await sintetizador.parar();
-      const resultado = await processarComando(comando);
+      const resultado = await processarComando(comando, {
+        origem,
+        sessaoId,
+      });
 
       setResposta(resultado);
 

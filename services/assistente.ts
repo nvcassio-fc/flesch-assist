@@ -1,97 +1,30 @@
 import {
-  cancelarEventoPorHorarioEstruturado,
-  confirmarCancelamentoEstruturado,
-  criarEventoNaturalEstruturado,
-  desistirDoCancelamentoEstruturado,
-  listarEventosHojeEstruturado,
-  selecionarEventoParaCancelamentoEstruturado,
-} from './agenda';
-import { adaptarRespostaDaAgenda } from './adaptadores/adaptador-agenda';
+  criarContextoGlobal,
+  OrigemComando,
+} from '../types/ferramentas/contexto-global';
 import { criarRespostaConversa } from '../types/resposta-assistente';
+import { executarSistemaDeFerramentas } from './ferramentas/composicao';
 
 export const MENSAGEM_ERRO_PROCESSAMENTO =
   'Não consegui processar esse comando agora. Tente novamente.';
 
-export async function processarComando(comando: string) {
+type OpcoesProcessarComando = {
+  origem?: OrigemComando;
+  sessaoId?: string;
+};
+
+export async function processarComando(
+  comando: string,
+  opcoes: OpcoesProcessarComando = {}
+) {
   try {
-    const texto = comando.trim().toLowerCase();
-
-    if (!texto) {
-      return criarRespostaConversa({
-        texto: 'Digite um comando para eu executar.',
-        textoFalado: 'Diga ou digite um comando.',
-      });
-    }
-
-    if (/\b(opção|opcao)\s*\d+\b/i.test(texto)) {
-      return adaptarRespostaDaAgenda(
-        selecionarEventoParaCancelamentoEstruturado(texto)
-      );
-    }
-
-    if (
-      texto === 'sim' ||
-      texto === 'confirmar' ||
-      texto === 'confirmo' ||
-      texto === 'sim, confirmar' ||
-      texto === 'sim confirmar' ||
-      texto === 'pode cancelar'
-    ) {
-      return adaptarRespostaDaAgenda(
-        await confirmarCancelamentoEstruturado()
-      );
-    }
-
-    if (
-      texto === 'não' ||
-      texto === 'nao' ||
-      texto === 'desistir' ||
-      texto === 'não cancelar' ||
-      texto === 'nao cancelar'
-    ) {
-      return adaptarRespostaDaAgenda(
-        desistirDoCancelamentoEstruturado()
-      );
-    }
-
-    if (
-      texto.includes('cancelar') ||
-      texto.includes('desmarcar') ||
-      texto.includes('excluir') ||
-      texto.includes('apagar')
-    ) {
-      return adaptarRespostaDaAgenda(
-        await cancelarEventoPorHorarioEstruturado(comando)
-      );
-    }
-
-    if (texto.includes('agendar')) {
-      return adaptarRespostaDaAgenda(
-        await criarEventoNaturalEstruturado(comando)
-      );
-    }
-
-    if (
-      texto.includes('hoje') ||
-      texto.includes('agenda') ||
-      texto.includes('compromissos')
-    ) {
-      return adaptarRespostaDaAgenda(
-        await listarEventosHojeEstruturado()
-      );
-    }
-
-    if (texto.includes('pesquisar')) {
-      return criarRespostaConversa({
-        texto: 'Iniciando pesquisa técnica automotiva...',
-        textoFalado: 'Iniciando pesquisa técnica automotiva.',
-      });
-    }
-
-    return criarRespostaConversa({
-      texto: 'Desculpe, ainda não entendi esse comando.',
-      textoFalado: 'Desculpe, ainda não entendi esse comando.',
+    const contexto = criarContextoGlobal({
+      textoOriginal: comando,
+      origem: opcoes.origem,
+      sessaoId: opcoes.sessaoId,
     });
+
+    return await executarSistemaDeFerramentas(contexto);
   } catch (error) {
     console.log('Erro ao processar comando:', error);
     return criarRespostaConversa({

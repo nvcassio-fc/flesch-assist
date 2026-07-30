@@ -564,7 +564,110 @@ describe('assistente', () => {
       },
     ] as never);
     obterEventos.mockResolvedValue([] as never);
+    criarEvento.mockResolvedValue('evento-criado');
     apagarEvento.mockResolvedValue();
+  });
+
+  it('preserva a resposta da entrada vazia', async () => {
+    await expect(processarComando('   ')).resolves.toEqual({
+      tipo: 'conversa',
+      texto: 'Digite um comando para eu executar.',
+      textoFalado: 'Diga ou digite um comando.',
+      erro: false,
+    });
+  });
+
+  it('preserva a listagem da agenda pela fachada pública', async () => {
+    await expect(processarComando('mostrar agenda de hoje')).resolves.toEqual({
+      tipo: 'agenda',
+      operacao: 'listar',
+      estado: 'vazio',
+      titulo: 'Agenda de hoje',
+      eventos: [],
+      texto: 'Você não possui compromissos hoje.',
+      textoFalado: 'Você não tem compromissos hoje.',
+      erro: false,
+    });
+  });
+
+  it('preserva a criação pela fachada pública', async () => {
+    const resposta = await processarComando(
+      'agendar alinhamento amanhã às 14:30'
+    );
+
+    expect(resposta).toMatchObject({
+      tipo: 'agenda',
+      operacao: 'criar',
+      estado: 'sucesso',
+      titulo: 'Compromisso criado',
+      eventos: [
+        {
+          id: 'evento-criado',
+          titulo: 'alinhamento',
+          horario: '14:30',
+        },
+      ],
+      textoFalado: expect.stringContaining('Agendei alinhamento'),
+      erro: false,
+    });
+  });
+
+  it('preserva a preparação e a seleção do cancelamento pela fachada', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-31T14:00:00-03:00',
+      },
+      {
+        id: 'evento-2',
+        title: 'Entrega',
+        startDate: '2026-07-31T14:00:00-03:00',
+      },
+    ] as never);
+
+    const preparacao = await processarComando(
+      'cancelar compromisso amanhã às 14h'
+    );
+    const selecao = await processarComando('opção 2');
+
+    expect(preparacao).toMatchObject({
+      tipo: 'agenda',
+      operacao: 'preparar_cancelamento',
+      estado: 'selecao',
+      eventos: [{ titulo: 'Consulta' }, { titulo: 'Entrega' }],
+    });
+    expect(selecao).toMatchObject({
+      tipo: 'agenda',
+      operacao: 'selecionar_cancelamento',
+      estado: 'confirmacao',
+      eventos: [{ titulo: 'Entrega' }],
+      textoFalado: expect.stringContaining('Confirma o cancelamento?'),
+    });
+  });
+
+  it('preserva a pesquisa provisória atual', async () => {
+    await expect(
+      processarComando('pesquisar falha técnica')
+    ).resolves.toEqual({
+      tipo: 'conversa',
+      texto: 'Iniciando pesquisa técnica automotiva...',
+      textoFalado: 'Iniciando pesquisa técnica automotiva.',
+      erro: false,
+    });
+  });
+
+  it('usa a mesma fachada e resposta para texto e voz', async () => {
+    const porTexto = await processarComando('acenda a luz', {
+      origem: 'texto',
+      sessaoId: 'sessao-compartilhada',
+    });
+    const porVoz = await processarComando('acenda a luz', {
+      origem: 'voz',
+      sessaoId: 'sessao-compartilhada',
+    });
+
+    expect(porVoz).toEqual(porTexto);
   });
 
   it('responde a comando não reconhecido', async () => {

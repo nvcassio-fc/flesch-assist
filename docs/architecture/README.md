@@ -15,6 +15,11 @@ evolução do Flesch Assist.
 - `adr/0003-postgresql-supabase.md`
 - `adr/0004-integracao-checklist-fleet-por-api.md`
 
+## Registros de validação
+
+- `validacoes/etapa-3.1.0-poc-infraestrutura.md`: prova de conceito da
+  comunicação Aplicativo → Backend → OpenAI.
+
 ## Regra de manutenção
 
 Mudanças arquiteturais relevantes devem gerar um novo ADR. ADRs aprovados não

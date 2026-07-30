@@ -15,13 +15,20 @@ import * as Calendar from 'expo-calendar';
 
 import {
   cancelarEventoPorHorario,
+  cancelarEventoPorHorarioEstruturado,
   confirmarCancelamento,
+  confirmarCancelamentoEstruturado,
   criarEventoNatural,
+  criarEventoNaturalEstruturado,
+  desistirDoCancelamento,
+  desistirDoCancelamentoEstruturado,
   interpretarDataHora,
   limparCancelamentoPendenteParaTestes,
   limparTitulo,
   listarEventosHoje,
+  listarEventosHojeEstruturado,
   selecionarEventoParaCancelamento,
+  selecionarEventoParaCancelamentoEstruturado,
 } from '../agenda';
 import {
   MENSAGEM_ERRO_PROCESSAMENTO,
@@ -91,7 +98,9 @@ describe('agenda', () => {
     const fim = evento.endDate as string | Date;
     expect(new Date(fim).getTime() - new Date(inicio).getTime())
       .toBe(60 * 60 * 1000);
-    expect(resposta).toContain('agendado com sucesso');
+    expect(resposta).toBe(
+      `Evento alinhamento agendado com sucesso para ${new Date(inicio).toLocaleDateString('pt-BR')} às 14:30.`
+    );
   });
 
   it('interpreta hoje, amanhã e horários explícitos', () => {
@@ -144,7 +153,9 @@ describe('agenda', () => {
       'cancelar compromisso amanhã às 14h'
     );
 
-    expect(preparacao).toContain('Confirma o cancelamento?');
+    expect(preparacao).toBe(
+      'Encontrei Consulta às 14:00. Confirma o cancelamento?'
+    );
     expect(apagarEvento).not.toHaveBeenCalled();
 
     const confirmacao = await confirmarCancelamento();
@@ -210,11 +221,9 @@ describe('agenda', () => {
     );
     const confirmacao = await confirmarCancelamento();
 
-    expect(resposta).toContain(
-      'Não encontrei compromisso exatamente nesse horário.'
+    expect(resposta).toBe(
+      'Não encontrei compromisso exatamente nesse horário. Nesse dia encontrei: Reunião técnica às 09:00, Entrega do veículo às 16:30.'
     );
-    expect(resposta).toContain('Reunião técnica às 09:00');
-    expect(resposta).toContain('Entrega do veículo às 16:30');
     expect(confirmacao).toBe('Não há cancelamento aguardando confirmação.');
     expect(apagarEvento).not.toHaveBeenCalled();
   });
@@ -254,12 +263,15 @@ describe('agenda', () => {
     const lista = await cancelarEventoPorHorario(
       'cancelar compromisso amanhã às 14h'
     );
-    expect(lista).toContain('1: Reunião técnica');
-    expect(lista).toContain('2: Entrega do veículo');
+    expect(lista).toBe(
+      'Encontrei mais de um compromisso nesse horário: 1: Reunião técnica; 2: Entrega do veículo. Diga "opção" e o número do compromisso que deseja cancelar.'
+    );
     expect(apagarEvento).not.toHaveBeenCalled();
 
     const escolha = selecionarEventoParaCancelamento('opção 2');
-    expect(escolha).toContain('Você escolheu Entrega do veículo');
+    expect(escolha).toBe(
+      'Você escolheu Entrega do veículo às 14:00. Confirma o cancelamento?'
+    );
 
     await confirmarCancelamento();
     expect(apagarEvento).toHaveBeenCalledWith('evento-2');
@@ -272,6 +284,269 @@ describe('agenda', () => {
 
     expect(resposta).toBe(
       'Não consegui acessar os compromissos da agenda.'
+    );
+  });
+});
+
+describe('agenda estruturada', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    limparCancelamentoPendenteParaTestes();
+
+    permissao.mockResolvedValue({ status: 'granted' } as never);
+    obterCalendarios.mockResolvedValue([
+      {
+        id: 'calendario-1',
+        title: 'Agenda',
+        allowsModifications: true,
+      },
+    ] as never);
+    obterEventos.mockResolvedValue([] as never);
+    criarEvento.mockResolvedValue('evento-criado');
+    apagarEvento.mockResolvedValue();
+  });
+
+  it('estrutura listagem sem compromissos', async () => {
+    const resposta = await listarEventosHojeEstruturado();
+
+    expect(resposta).toEqual({
+      operacao: 'listar',
+      estado: 'vazio',
+      titulo: 'Agenda de hoje',
+      eventos: [],
+      texto: 'Você não possui compromissos hoje.',
+    });
+  });
+
+  it('estrutura listagem com um compromisso e preserva o offset', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Dentista',
+        startDate: '2026-07-29T09:00:00-03:00',
+      },
+    ] as never);
+
+    const resposta = await listarEventosHojeEstruturado();
+
+    expect(resposta.eventos).toEqual([
+      {
+        id: 'evento-1',
+        titulo: 'Dentista',
+        inicio: '2026-07-29T09:00:00-03:00',
+        horario: '09:00',
+      },
+    ]);
+  });
+
+  it('estrutura listagem com vários compromissos', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Dentista',
+        startDate: '2026-07-29T09:00:00-03:00',
+      },
+      {
+        id: 'evento-2',
+        title: 'Reunião',
+        startDate: '2026-07-29T14:00:00-03:00',
+      },
+    ] as never);
+
+    const resposta = await listarEventosHojeEstruturado();
+
+    expect(resposta.estado).toBe('sucesso');
+    expect(resposta.eventos).toHaveLength(2);
+    expect(resposta.eventos.map((evento) => evento.titulo)).toEqual([
+      'Dentista',
+      'Reunião',
+    ]);
+  });
+
+  it('estrutura criação com título, data e horário reais', async () => {
+    const resposta = await criarEventoNaturalEstruturado(
+      'agendar alinhamento amanhã às 14:30'
+    );
+
+    expect(resposta).toMatchObject({
+      operacao: 'criar',
+      estado: 'sucesso',
+      titulo: 'Compromisso criado',
+      eventos: [
+        {
+          id: 'evento-criado',
+          titulo: 'alinhamento',
+          horario: '14:30',
+        },
+      ],
+    });
+    expect(resposta.eventos[0].inicio).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+    );
+  });
+
+  it('estrutura pedido de confirmação de cancelamento', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+    ] as never);
+
+    const resposta = await cancelarEventoPorHorarioEstruturado(
+      'cancelar compromisso amanhã às 14h'
+    );
+
+    expect(resposta).toMatchObject({
+      operacao: 'preparar_cancelamento',
+      estado: 'confirmacao',
+      titulo: 'Confirmar cancelamento?',
+      eventos: [{ id: 'evento-1', titulo: 'Consulta', horario: '14:00' }],
+    });
+  });
+
+  it('estrutura seleção entre vários eventos no mesmo horário', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+      {
+        id: 'evento-2',
+        title: 'Entrega',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+    ] as never);
+
+    const opcoes = await cancelarEventoPorHorarioEstruturado(
+      'cancelar compromisso amanhã às 14h'
+    );
+    const escolha = selecionarEventoParaCancelamentoEstruturado('opção 2');
+
+    expect(opcoes.estado).toBe('selecao');
+    expect(opcoes.eventos).toHaveLength(2);
+    expect(escolha).toMatchObject({
+      operacao: 'selecionar_cancelamento',
+      estado: 'confirmacao',
+      eventos: [{ id: 'evento-2', titulo: 'Entrega' }],
+    });
+  });
+
+  it('estrutura cancelamento concluído', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+    ] as never);
+
+    await cancelarEventoPorHorarioEstruturado(
+      'cancelar compromisso amanhã às 14h'
+    );
+    const resposta = await confirmarCancelamentoEstruturado();
+
+    expect(resposta).toMatchObject({
+      operacao: 'confirmar_cancelamento',
+      estado: 'sucesso',
+      titulo: 'Compromisso cancelado',
+      eventos: [{ id: 'evento-1', titulo: 'Consulta' }],
+    });
+    expect(apagarEvento).toHaveBeenCalledWith('evento-1');
+  });
+
+  it('estrutura desistência e mantém o evento intacto', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+    ] as never);
+
+    await cancelarEventoPorHorarioEstruturado(
+      'cancelar compromisso amanhã às 14h'
+    );
+    const resposta = desistirDoCancelamentoEstruturado();
+
+    expect(resposta).toMatchObject({
+      operacao: 'desistir_cancelamento',
+      estado: 'sucesso',
+      titulo: 'Cancelamento interrompido',
+    });
+    expect(apagarEvento).not.toHaveBeenCalled();
+  });
+
+  it('mantém compatibilidade exata da desistência legada', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Consulta',
+        startDate: '2026-07-30T14:00:00-03:00',
+      },
+    ] as never);
+
+    await cancelarEventoPorHorario(
+      'cancelar compromisso amanhã às 14h'
+    );
+
+    expect(desistirDoCancelamento()).toBe(
+      'Cancelamento interrompido. Nenhum compromisso foi apagado.'
+    );
+  });
+
+  it('estrutura horário sem correspondência com outros eventos do dia', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Reunião técnica',
+        startDate: '2026-07-30T09:00:00-03:00',
+      },
+      {
+        id: 'evento-2',
+        title: 'Entrega',
+        startDate: '2026-07-30T16:30:00-03:00',
+      },
+    ] as never);
+
+    const resposta = await cancelarEventoPorHorarioEstruturado(
+      'cancelar compromisso amanhã às 15h'
+    );
+
+    expect(resposta).toMatchObject({
+      operacao: 'preparar_cancelamento',
+      estado: 'nao_encontrado',
+      titulo: 'Nenhum compromisso às 15:00',
+    });
+    expect(resposta.eventos).toHaveLength(2);
+  });
+
+  it('estrutura erro de permissão sem depender do texto', async () => {
+    permissao.mockResolvedValue({ status: 'denied' } as never);
+
+    const resposta = await listarEventosHojeEstruturado();
+
+    expect(resposta).toEqual({
+      operacao: 'listar',
+      estado: 'erro',
+      eventos: [],
+      texto: 'Não consegui acessar os compromissos da agenda.',
+    });
+  });
+
+  it('mantém compatibilidade exata da mensagem legada de listagem', async () => {
+    obterEventos.mockResolvedValue([
+      {
+        id: 'evento-1',
+        title: 'Dentista',
+        startDate: '2026-07-29T09:00:00-03:00',
+      },
+    ] as never);
+
+    await expect(listarEventosHoje()).resolves.toBe(
+      'Hoje você tem: Dentista às 09:00. '
     );
   });
 });

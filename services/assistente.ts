@@ -1,10 +1,10 @@
 import {
-  cancelarEventoPorHorario,
-  confirmarCancelamento,
-  criarEventoNatural,
-  desistirDoCancelamento,
-  listarEventosHoje,
-  selecionarEventoParaCancelamento,
+  cancelarEventoPorHorarioEstruturado,
+  confirmarCancelamentoEstruturado,
+  criarEventoNaturalEstruturado,
+  desistirDoCancelamentoEstruturado,
+  listarEventosHojeEstruturado,
+  selecionarEventoParaCancelamentoEstruturado,
 } from './agenda';
 import { adaptarRespostaDaAgenda } from './adaptadores/adaptador-agenda';
 import { criarRespostaConversa } from '../types/resposta-assistente';
@@ -22,7 +22,7 @@ export async function processarComando(comando: string) {
 
     if (/\b(opção|opcao)\s*\d+\b/i.test(texto)) {
       return adaptarRespostaDaAgenda(
-        selecionarEventoParaCancelamento(texto)
+        selecionarEventoParaCancelamentoEstruturado(texto)
       );
     }
 
@@ -34,7 +34,9 @@ export async function processarComando(comando: string) {
       texto === 'sim confirmar' ||
       texto === 'pode cancelar'
     ) {
-      return adaptarRespostaDaAgenda(await confirmarCancelamento());
+      return adaptarRespostaDaAgenda(
+        await confirmarCancelamentoEstruturado()
+      );
     }
 
     if (
@@ -44,7 +46,9 @@ export async function processarComando(comando: string) {
       texto === 'não cancelar' ||
       texto === 'nao cancelar'
     ) {
-      return adaptarRespostaDaAgenda(desistirDoCancelamento());
+      return adaptarRespostaDaAgenda(
+        desistirDoCancelamentoEstruturado()
+      );
     }
 
     if (
@@ -54,12 +58,14 @@ export async function processarComando(comando: string) {
       texto.includes('apagar')
     ) {
       return adaptarRespostaDaAgenda(
-        await cancelarEventoPorHorario(comando)
+        await cancelarEventoPorHorarioEstruturado(comando)
       );
     }
 
     if (texto.includes('agendar')) {
-      return adaptarRespostaDaAgenda(await criarEventoNatural(comando));
+      return adaptarRespostaDaAgenda(
+        await criarEventoNaturalEstruturado(comando)
+      );
     }
 
     if (
@@ -67,7 +73,9 @@ export async function processarComando(comando: string) {
       texto.includes('agenda') ||
       texto.includes('compromissos')
     ) {
-      return adaptarRespostaDaAgenda(await listarEventosHoje());
+      return adaptarRespostaDaAgenda(
+        await listarEventosHojeEstruturado()
+      );
     }
 
     if (texto.includes('pesquisar')) {

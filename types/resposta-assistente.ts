@@ -1,5 +1,11 @@
 export type TipoRespostaAssistente = 'conversa' | 'agenda';
 
+import {
+  EstadoAgenda,
+  ItemAgenda,
+  OperacaoAgenda,
+} from './resultado-agenda';
+
 type RespostaAssistenteBase = {
   texto: string;
   textoFalado: string;
@@ -12,6 +18,10 @@ export type RespostaConversa = RespostaAssistenteBase & {
 
 export type RespostaAgenda = RespostaAssistenteBase & {
   tipo: 'agenda';
+  operacao: OperacaoAgenda;
+  estado: EstadoAgenda;
+  titulo?: string;
+  eventos: ItemAgenda[];
 };
 
 export type RespostaAssistente = RespostaConversa | RespostaAgenda;

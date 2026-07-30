@@ -1,5 +1,7 @@
 import * as Calendar from 'expo-calendar';
 
+import { ItemAgenda, ResultadoAgenda } from '../types/resultado-agenda';
+
 type EventoCancelamento = {
   id: string;
   title: string;
@@ -135,7 +137,27 @@ function formatarHorario(data: string | Date) {
   });
 }
 
-export async function listarEventosHoje() {
+function serializarInicio(data: string | Date) {
+  if (
+    typeof data === 'string' &&
+    /(?:Z|[+-]\d{2}:\d{2})$/i.test(data)
+  ) {
+    return data;
+  }
+
+  return new Date(data).toISOString();
+}
+
+function criarItemAgenda(evento: EventoCancelamento): ItemAgenda {
+  return {
+    id: evento.id,
+    titulo: evento.title,
+    inicio: serializarInicio(evento.startDate),
+    horario: formatarHorario(evento.startDate),
+  };
+}
+
+async function executarListagemEventosHoje(): Promise<ResultadoAgenda> {
   try {
     const calendars = await obterCalendarios();
     const inicio = new Date();
@@ -151,7 +173,13 @@ export async function listarEventosHoje() {
     );
 
     if (eventos.length === 0) {
-      return 'Você não possui compromissos hoje.';
+      return {
+        operacao: 'listar',
+        estado: 'vazio',
+        titulo: 'Agenda de hoje',
+        eventos: [],
+        texto: 'Você não possui compromissos hoje.',
+      };
     }
 
     let resposta = 'Hoje você tem: ';
@@ -160,14 +188,35 @@ export async function listarEventosHoje() {
       resposta += `${evento.title} às ${formatarHorario(evento.startDate)}. `;
     });
 
-    return resposta;
+    return {
+      operacao: 'listar',
+      estado: 'sucesso',
+      titulo: 'Agenda de hoje',
+      eventos: eventos.map(criarItemAgenda),
+      texto: resposta,
+    };
   } catch (error) {
     console.log('Erro ao listar eventos:', error);
-    return 'Não consegui acessar os compromissos da agenda.';
+    return {
+      operacao: 'listar',
+      estado: 'erro',
+      eventos: [],
+      texto: 'Não consegui acessar os compromissos da agenda.',
+    };
   }
 }
 
-export async function criarEventoNatural(comando: string) {
+export function listarEventosHojeEstruturado() {
+  return executarListagemEventosHoje();
+}
+
+export async function listarEventosHoje() {
+  return (await executarListagemEventosHoje()).texto;
+}
+
+async function executarCriacaoEventoNatural(
+  comando: string
+): Promise<ResultadoAgenda> {
   try {
     const calendario = await obterCalendarioEditavel();
     const { data: inicio } = interpretarDataHora(comando);
@@ -176,7 +225,7 @@ export async function criarEventoNatural(comando: string) {
 
     const titulo = limparTitulo(comando) || 'Compromisso';
 
-    await Calendar.createEventAsync(calendario.id, {
+    const id = await Calendar.createEventAsync(calendario.id, {
       title: titulo,
       startDate: inicio,
       endDate: fim,
@@ -186,19 +235,51 @@ export async function criarEventoNatural(comando: string) {
     const dataTexto = inicio.toLocaleDateString('pt-BR');
     const horaTexto = formatarHorario(inicio);
 
-    return `Evento ${titulo} agendado com sucesso para ${dataTexto} às ${horaTexto}.`;
+    return {
+      operacao: 'criar',
+      estado: 'sucesso',
+      titulo: 'Compromisso criado',
+      eventos: [
+        criarItemAgenda({
+          id,
+          title: titulo,
+          startDate: inicio,
+        }),
+      ],
+      texto: `Evento ${titulo} agendado com sucesso para ${dataTexto} às ${horaTexto}.`,
+    };
   } catch (error) {
     console.log('Erro ao criar evento:', error);
 
     if (error instanceof Error && error.message === 'Horário inválido.') {
-      return 'O horário informado é inválido. Use um horário entre 00:00 e 23:59.';
+      return {
+        operacao: 'criar',
+        estado: 'entrada_invalida',
+        eventos: [],
+        texto: 'O horário informado é inválido. Use um horário entre 00:00 e 23:59.',
+      };
     }
 
-    return 'Não consegui criar o evento na agenda.';
+    return {
+      operacao: 'criar',
+      estado: 'erro',
+      eventos: [],
+      texto: 'Não consegui criar o evento na agenda.',
+    };
   }
 }
 
-export async function cancelarEventoPorHorario(comando: string) {
+export function criarEventoNaturalEstruturado(comando: string) {
+  return executarCriacaoEventoNatural(comando);
+}
+
+export async function criarEventoNatural(comando: string) {
+  return (await executarCriacaoEventoNatural(comando)).texto;
+}
+
+async function executarPreparacaoCancelamento(
+  comando: string
+): Promise<ResultadoAgenda> {
   cancelamentoPendente = null;
 
   try {
@@ -236,9 +317,15 @@ export async function cancelarEventoPorHorario(comando: string) {
         )
         .join(', ');
 
-      return lista
-        ? `Não encontrei compromisso exatamente nesse horário. Nesse dia encontrei: ${lista}.`
-        : 'Não encontrei nenhum compromisso nesse dia.';
+      return {
+        operacao: 'preparar_cancelamento',
+        estado: 'nao_encontrado',
+        titulo: `Nenhum compromisso às ${formatarHorario(alvo)}`,
+        eventos: eventos.map(criarItemAgenda),
+        texto: lista
+          ? `Não encontrei compromisso exatamente nesse horário. Nesse dia encontrei: ${lista}.`
+          : 'Não encontrei nenhum compromisso nesse dia.',
+      };
     }
 
     if (encontrados.length > 1) {
@@ -251,7 +338,13 @@ export async function cancelarEventoPorHorario(comando: string) {
         .map((evento, indice) => `${indice + 1}: ${evento.title}`)
         .join('; ');
 
-      return `Encontrei mais de um compromisso nesse horário: ${opcoes}. Diga "opção" e o número do compromisso que deseja cancelar.`;
+      return {
+        operacao: 'preparar_cancelamento',
+        estado: 'selecao',
+        titulo: 'Escolha o compromisso',
+        eventos: encontrados.map(criarItemAgenda),
+        texto: `Encontrei mais de um compromisso nesse horário: ${opcoes}. Diga "opção" e o número do compromisso que deseja cancelar.`,
+      };
     }
 
     const evento = encontrados[0];
@@ -260,25 +353,61 @@ export async function cancelarEventoPorHorario(comando: string) {
       evento,
     };
 
-    return `Encontrei ${evento.title} às ${formatarHorario(evento.startDate)}. Confirma o cancelamento?`;
+    return {
+      operacao: 'preparar_cancelamento',
+      estado: 'confirmacao',
+      titulo: 'Confirmar cancelamento?',
+      eventos: [criarItemAgenda(evento)],
+      texto: `Encontrei ${evento.title} às ${formatarHorario(evento.startDate)}. Confirma o cancelamento?`,
+    };
   } catch (error) {
     console.log('Erro ao preparar cancelamento:', error);
 
     if (error instanceof Error && error.message === 'Horário não informado.') {
-      return 'Informe o horário do compromisso que deseja cancelar.';
+      return {
+        operacao: 'preparar_cancelamento',
+        estado: 'entrada_invalida',
+        eventos: [],
+        texto: 'Informe o horário do compromisso que deseja cancelar.',
+      };
     }
 
     if (error instanceof Error && error.message === 'Horário inválido.') {
-      return 'O horário informado é inválido. Use um horário entre 00:00 e 23:59.';
+      return {
+        operacao: 'preparar_cancelamento',
+        estado: 'entrada_invalida',
+        eventos: [],
+        texto: 'O horário informado é inválido. Use um horário entre 00:00 e 23:59.',
+      };
     }
 
-    return 'Não consegui consultar o compromisso para cancelamento.';
+    return {
+      operacao: 'preparar_cancelamento',
+      estado: 'erro',
+      eventos: [],
+      texto: 'Não consegui consultar o compromisso para cancelamento.',
+    };
   }
 }
 
-export function selecionarEventoParaCancelamento(comando: string) {
+export function cancelarEventoPorHorarioEstruturado(comando: string) {
+  return executarPreparacaoCancelamento(comando);
+}
+
+export async function cancelarEventoPorHorario(comando: string) {
+  return (await executarPreparacaoCancelamento(comando)).texto;
+}
+
+function executarSelecaoEventoParaCancelamento(
+  comando: string
+): ResultadoAgenda {
   if (!cancelamentoPendente || cancelamentoPendente.etapa !== 'escolher') {
-    return 'Não há uma lista de compromissos aguardando escolha.';
+    return {
+      operacao: 'selecionar_cancelamento',
+      estado: 'sem_pendencia',
+      eventos: [],
+      texto: 'Não há uma lista de compromissos aguardando escolha.',
+    };
   }
 
   const correspondencia = comando.match(/\b(?:opção|opcao)\s*(\d+)\b/i);
@@ -286,7 +415,13 @@ export function selecionarEventoParaCancelamento(comando: string) {
   const evento = cancelamentoPendente.eventos[opcao - 1];
 
   if (!evento) {
-    return 'Opção inválida. Informe o número de um dos compromissos apresentados.';
+    return {
+      operacao: 'selecionar_cancelamento',
+      estado: 'opcao_invalida',
+      titulo: 'Escolha o compromisso',
+      eventos: cancelamentoPendente.eventos.map(criarItemAgenda),
+      texto: 'Opção inválida. Informe o número de um dos compromissos apresentados.',
+    };
   }
 
   cancelamentoPendente = {
@@ -294,12 +429,31 @@ export function selecionarEventoParaCancelamento(comando: string) {
     evento,
   };
 
-  return `Você escolheu ${evento.title} às ${formatarHorario(evento.startDate)}. Confirma o cancelamento?`;
+  return {
+    operacao: 'selecionar_cancelamento',
+    estado: 'confirmacao',
+    titulo: 'Confirmar cancelamento?',
+    eventos: [criarItemAgenda(evento)],
+    texto: `Você escolheu ${evento.title} às ${formatarHorario(evento.startDate)}. Confirma o cancelamento?`,
+  };
 }
 
-export async function confirmarCancelamento() {
+export function selecionarEventoParaCancelamentoEstruturado(comando: string) {
+  return executarSelecaoEventoParaCancelamento(comando);
+}
+
+export function selecionarEventoParaCancelamento(comando: string) {
+  return executarSelecaoEventoParaCancelamento(comando).texto;
+}
+
+async function executarConfirmacaoCancelamento(): Promise<ResultadoAgenda> {
   if (!cancelamentoPendente || cancelamentoPendente.etapa !== 'confirmar') {
-    return 'Não há cancelamento aguardando confirmação.';
+    return {
+      operacao: 'confirmar_cancelamento',
+      estado: 'sem_pendencia',
+      eventos: [],
+      texto: 'Não há cancelamento aguardando confirmação.',
+    };
   }
 
   const { evento } = cancelamentoPendente;
@@ -307,21 +461,59 @@ export async function confirmarCancelamento() {
   try {
     await Calendar.deleteEventAsync(evento.id);
     cancelamentoPendente = null;
-    return `Compromisso ${evento.title} cancelado com sucesso.`;
+    return {
+      operacao: 'confirmar_cancelamento',
+      estado: 'sucesso',
+      titulo: 'Compromisso cancelado',
+      eventos: [criarItemAgenda(evento)],
+      texto: `Compromisso ${evento.title} cancelado com sucesso.`,
+    };
   } catch (error) {
     console.log('Erro ao cancelar evento:', error);
     cancelamentoPendente = null;
-    return 'Não consegui cancelar o compromisso.';
+    return {
+      operacao: 'confirmar_cancelamento',
+      estado: 'erro',
+      eventos: [],
+      texto: 'Não consegui cancelar o compromisso.',
+    };
   }
 }
 
-export function desistirDoCancelamento() {
+export function confirmarCancelamentoEstruturado() {
+  return executarConfirmacaoCancelamento();
+}
+
+export async function confirmarCancelamento() {
+  return (await executarConfirmacaoCancelamento()).texto;
+}
+
+function executarDesistenciaCancelamento(): ResultadoAgenda {
   if (!cancelamentoPendente) {
-    return 'Não há cancelamento aguardando confirmação.';
+    return {
+      operacao: 'desistir_cancelamento',
+      estado: 'sem_pendencia',
+      eventos: [],
+      texto: 'Não há cancelamento aguardando confirmação.',
+    };
   }
 
   cancelamentoPendente = null;
-  return 'Cancelamento interrompido. Nenhum compromisso foi apagado.';
+  return {
+    operacao: 'desistir_cancelamento',
+    estado: 'sucesso',
+    titulo: 'Cancelamento interrompido',
+    eventos: [],
+    texto: 'Cancelamento interrompido. Nenhum compromisso foi apagado.',
+  };
+}
+
+export function desistirDoCancelamentoEstruturado() {
+  return executarDesistenciaCancelamento();
+}
+
+export function desistirDoCancelamento() {
+  return executarDesistenciaCancelamento().texto;
 }
 
 export function limparCancelamentoPendenteParaTestes() {

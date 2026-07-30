@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -10,7 +10,9 @@ import {
 
 import * as Speech from 'expo-speech';
 
+import { BotaoMicrofone } from '../../components/BotaoMicrofone';
 import { RenderizadorDeRespostas } from '../../components/respostas/RenderizadorDeRespostas';
+import { useEntradaVoz } from '../../hooks/use-entrada-voz';
 import { processarComando } from '../../services/assistente';
 import {
   criarRespostaConversa,
@@ -22,41 +24,91 @@ export default function HomeScreen() {
   const [resposta, setResposta] = useState<RespostaAssistente>(
     criarRespostaConversa('Olá Cassio, pronto para ajudar.')
   );
-  const [processando, setProcessando] = useState(false);
-  const [erro, setErro] = useState('');
+  const execucaoEmAndamentoRef = useRef(false);
+  const falaAtualRef = useRef(0);
+  const executarComandoRef = useRef<
+    (comando: string) => Promise<void>
+  >(async () => {});
 
-  async function executarComando() {
-    if (processando) {
+  const entradaVoz = useEntradaVoz({
+    interromperFala: async () => {
+      falaAtualRef.current += 1;
+      await Speech.stop();
+    },
+    aoRespostaDoSistema: setResposta,
+    aoComandoReconhecido: async (comando) => {
+      setTexto(comando);
+      await executarComandoRef.current(comando);
+    },
+  });
+
+  const processando = entradaVoz.estado === 'processando';
+
+  async function executarComando(comando: string) {
+    if (execucaoEmAndamentoRef.current) {
       return;
     }
 
-    setProcessando(true);
-    setErro('');
+    execucaoEmAndamentoRef.current = true;
+    entradaVoz.cancelarEscuta();
+    entradaVoz.marcarProcessando();
+    falaAtualRef.current += 1;
 
     try {
-      const resultado = await processarComando(texto);
+      await Speech.stop();
+      const resultado = await processarComando(comando);
 
       setResposta(resultado);
 
-      if (resultado.erro) {
-        setErro(resultado.texto);
-      } else {
+      if (!resultado.erro) {
         setTexto('');
       }
 
-      await Speech.stop();
+      const idFala = falaAtualRef.current + 1;
+      falaAtualRef.current = idFala;
+      entradaVoz.marcarFalando();
+
       Speech.speak(resultado.textoFalado, {
         language: 'pt-BR',
         pitch: 0.8,
         rate: 0.9,
+        onDone: () => {
+          if (falaAtualRef.current === idFala) {
+            entradaVoz.marcarOcioso();
+          }
+        },
+        onStopped: () => {
+          if (falaAtualRef.current === idFala) {
+            entradaVoz.marcarOcioso();
+          }
+        },
+        onError: () => {
+          if (falaAtualRef.current !== idFala) {
+            return;
+          }
+
+          setResposta(
+            criarRespostaConversa(
+              'Não consegui reproduzir a resposta em voz alta.'
+            )
+          );
+          entradaVoz.marcarErro();
+        },
       });
+      execucaoEmAndamentoRef.current = false;
     } catch (error) {
       console.log('Erro na tela principal:', error);
-      setErro('Não consegui executar o comando. Tente novamente.');
-    } finally {
-      setProcessando(false);
+      setResposta(
+        criarRespostaConversa(
+          'Não consegui executar o comando. Tente novamente.'
+        )
+      );
+      entradaVoz.marcarErro();
+      execucaoEmAndamentoRef.current = false;
     }
   }
+
+  executarComandoRef.current = executarComando;
 
   return (
     <View style={styles.container}>
@@ -77,7 +129,7 @@ export default function HomeScreen() {
 
       <TouchableOpacity
         style={[styles.botao, processando && styles.botaoDesabilitado]}
-        onPress={executarComando}
+        onPress={() => executarComando(texto)}
         disabled={processando}
       >
         {processando ? (
@@ -90,7 +142,19 @@ export default function HomeScreen() {
         )}
       </TouchableOpacity>
 
-      <RenderizadorDeRespostas resposta={resposta} erroExterno={erro} />
+      <BotaoMicrofone
+        estado={entradaVoz.estado}
+        aoPressionar={entradaVoz.iniciarEscuta}
+      />
+
+      {entradaVoz.estado === 'escutando' &&
+      entradaVoz.transcricaoParcial ? (
+        <Text style={styles.transcricaoParcial}>
+          Ouvindo: {entradaVoz.transcricaoParcial}
+        </Text>
+      ) : null}
+
+      <RenderizadorDeRespostas resposta={resposta} />
     </View>
   );
 }
@@ -149,6 +213,13 @@ const styles = StyleSheet.create({
     color: '#000',
     fontWeight: 'bold',
     fontSize: 18,
+  },
+
+  transcricaoParcial: {
+    color: '#FFF',
+    fontSize: 14,
+    marginBottom: 12,
+    textAlign: 'center',
   },
 
 });

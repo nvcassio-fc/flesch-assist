@@ -1,0 +1,24 @@
+{
+  "name": "@flesch-assist/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --configLoader runner",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"*.config.ts\"",
+    "build": "tsup src/main.ts --no-config --format esm --platform node --target node20 --out-dir dist --sourcemap --clean --tsconfig tsconfig.json",
+    "smoke": "node dist/main.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "eslint": "^9.25.0",
+    "tsup": "^8.5.0",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.2.7"
+  }
+}

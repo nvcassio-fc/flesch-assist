@@ -33,6 +33,13 @@ yarn-error.*
 # local env files
 .env*.local
 
+# isolated backend
+/backend/node_modules/
+/backend/dist/
+/backend/coverage/
+/backend/.env
+/backend/.env.*
+
 # typescript
 *.tsbuildinfo
 

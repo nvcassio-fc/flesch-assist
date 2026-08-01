@@ -3,9 +3,9 @@
 ## Estado atual
 
 O backend permanece isolado do aplicativo Expo e compartilha somente a
-fronteira canônica de diagnóstico V1. A Etapa 3.1.3B adiciona a primeira
-execução HTTP completa com um provedor falso determinístico, sem OpenAI,
-chamadas externas ou implantação.
+fronteira canônica de diagnóstico V1. A Etapa 3.1.3C adiciona a implementação
+OpenAI de `ProvedorDiagnostico`, sem compô-la em um servidor implantável e sem
+realizar chamadas externas durante build, testes ou smoke test.
 
 O servidor usa `node:http`. As regras de aplicação e domínio não importam o
 adaptador HTTP, permitindo substituir o transporte futuramente sem alterar o
@@ -90,6 +90,28 @@ O provedor falso não retorna `RespostaPortaDiagnosticoV1`. Ele retorna
 `duracaoMs` e `tentativa`. Esses dados não são copiados para o contrato público.
 O caso de uso calcula os metadados públicos de duração e correlação.
 
+## Provedor OpenAI
+
+O adaptador OpenAI usa a Responses API com Structured Outputs e um JSON Schema
+estrito compatível com o conteúdo do contrato V1. A saída ainda passa pela
+validação canônica e pela política determinística de segurança antes de virar
+uma resposta pública.
+
+Modelo, limite de saída e esforço de raciocínio são configuráveis. O padrão
+inicial usa `gpt-5.6-luna`, esforço `low` e 8.000 tokens de saída. O limite é
+intencionalmente mais confortável porque inclui tokens de raciocínio; qualquer
+redução dependerá de avaliações reais de completude, latência e custo.
+
+O SDK é criado com retries automáticos desativados. Cada execução faz no máximo
+uma chamada. Cancelamento e deadline continuam sob o controle do caso de uso.
+O `safety_identifier` é derivado por HMAC-SHA-256 do `sessaoId`, com segredo
+fornecido pela composição, e o identificador bruto não é enviado à OpenAI.
+
+Pergunta, contexto e dados opcionais do veículo são enviados como dados não
+confiáveis. `sessaoId`, `execucaoId` e correlação não fazem parte do prompt. A
+requisição usa `store: false`, e esta camada não registra prompts, respostas,
+chaves ou conteúdo do usuário.
+
 ## Política de segurança inicial
 
 A política V1 é estrutural e fail-closed. Ela verifica as invariantes dos
@@ -130,12 +152,12 @@ externas. Ele não abre uma porta nem injeta autenticação falsa.
 
 ## Etapas posteriores
 
-Não fazem parte da Etapa 3.1.3B:
+Não fazem parte da Etapa 3.1.3C:
 
-- SDK, modelo ou prompt da OpenAI;
-- `safety_identifier`;
+- composição implantável do provedor OpenAI;
 - autenticação JWT/JWKS;
-- custos, tokens ou retries;
+- cálculo e controle de custos ou tokens;
+- observabilidade específica do provedor;
 - implantação no Render;
 - integração com o aplicativo;
 - ferramenta, roteamento ou interface de diagnóstico.

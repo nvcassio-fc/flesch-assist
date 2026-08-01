@@ -20,5 +20,8 @@
     "typescript": "~5.9.2",
     "typescript-eslint": "^8.31.0",
     "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "openai": "^6.49.0"
   }
 }

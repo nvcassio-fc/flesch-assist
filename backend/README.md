@@ -1,18 +1,19 @@
-# Fundação do backend
+# Backend do Flesch Assist
 
-## Escopo
+## Estado atual
 
-Esta pasta contém a fundação isolada do backend do Flesch Assist criada na
-Etapa 3.1.3A. Ela ainda não contém servidor HTTP, rota de diagnóstico, caso de
-uso, provedor, autenticação, OpenAI, segurança, custos ou observabilidade de
-diagnóstico.
+O backend permanece isolado do aplicativo Expo e compartilha somente a
+fronteira canônica de diagnóstico V1. A Etapa 3.1.3B adiciona a primeira
+execução HTTP completa com um provedor falso determinístico, sem OpenAI,
+chamadas externas ou implantação.
 
-O ponto de entrada atual existe somente para validar que o bundle é executável
-e que os contratos canônicos são incorporados corretamente.
+O servidor usa `node:http`. As regras de aplicação e domínio não importam o
+adaptador HTTP, permitindo substituir o transporte futuramente sem alterar o
+caso de uso, a política de segurança ou `ProvedorDiagnostico`.
 
 ## Contratos compartilhados
 
-A única fonte dos contratos de diagnóstico V1 permanece em:
+A única fonte dos contratos de diagnóstico V1 é:
 
 ```text
 contracts/diagnostico/v1/index.ts
@@ -24,20 +25,91 @@ O backend importa essa fronteira pelo alias:
 @flesch/contracts/diagnostico/v1
 ```
 
-O alias é resolvido diretamente para a fonte canônica pelo TypeScript, Vitest e
-tsup. Não existe cópia dos contratos dentro de `backend/`.
+TypeScript, Vitest e tsup resolvem o alias diretamente para a fonte canônica.
+Não existe cópia dos contratos em `backend/`. O bundle incorpora os módulos
+canônicos usados e não depende dos fontes do aplicativo em runtime.
 
-O backend não pode importar implementações do aplicativo. Em particular, não
-deve depender de `app/`, `components/`, `hooks/`, `services/`, ferramentas,
-roteador, planejador, executor, cards ou navegação.
+## Fluxo da Etapa 3.1.3B
+
+```text
+POST /v1/diagnosticos/analisar
+        ↓
+limite de corpo e correlação
+        ↓
+AutenticadorRequisicao
+        ↓
+parsing e validação canônica V1
+        ↓
+conferência de X-Execution-Id
+        ↓
+CasoDeUsoAnalisarDiagnostico
+        ↓
+ProvedorDiagnostico falso
+        ↓
+PoliticaSegurancaDiagnosticoV1
+        ↓
+RespostaPortaDiagnosticoV1 validada
+```
+
+O transporte limita o corpo antes da autenticação para evitar alocação
+excessiva. O conteúdo permanece em bytes até a autenticação; parsing JSON e
+validação semântica ocorrem somente depois dela.
+
+## Endpoints
+
+### `GET /health`
+
+Valida por inspeção se autenticador, caso de uso e provedor foram injetados.
+Não executa nenhum desses componentes e não realiza chamadas externas. Retorna
+200 quando a composição está pronta e 503 quando está incompleta.
+
+### `POST /v1/diagnosticos/analisar`
+
+Aceita `application/json` e exige que `X-Execution-Id` corresponda exatamente
+ao `execucaoId` do corpo validado. O limite padrão do corpo é 32 KiB e pode ser
+configurado na composição do servidor.
+
+O deadline padrão da análise é 40 segundos, ligeiramente inferior ao timeout
+atual de 45 segundos do cliente móvel. Deadline produz HTTP 504 com
+`TEMPO_LIMITE`. Desconexão cancela o provedor e não escreve no socket
+encerrado. O backend não produz HTTP 408 para cancelamento e não executa retry.
+
+## Autenticação
+
+`AutenticadorRequisicao` é uma abstração obrigatória. Não existe implementação
+JWT nem configuração insegura padrão. O autenticador falso vive exclusivamente
+em `backend/test/`.
+
+Esta subetapa não fornece uma composição implantável. A rota é validada por
+testes de integração com dependências explicitamente injetadas.
+
+## Provedor falso e metadados internos
+
+O provedor falso não retorna `RespostaPortaDiagnosticoV1`. Ele retorna
+`ResultadoInternoProvedorDiagnostico`, que pode conter metadados internos como
+`duracaoMs` e `tentativa`. Esses dados não são copiados para o contrato público.
+O caso de uso calcula os metadados públicos de duração e correlação.
+
+## Política de segurança inicial
+
+A política V1 é estrutural e fail-closed. Ela verifica as invariantes dos
+estados `precisa_informacao`, `triagem`, `risco` e `nao_suportado`, sem analisar
+texto livre e sem corrigir silenciosamente resultados inválidos.
+
+## Logs
+
+O backend não registra conteúdo da pergunta, sintomas, texto falado, dados do
+veículo, `sessaoId`, `execucaoId`, cabeçalhos de autenticação ou corpos HTTP.
+O contrato de registro aceita somente metadados operacionais conhecidos, como
+correlação gerada pelo servidor, rota, status, duração e bytes recebidos.
 
 ## Separação do aplicativo
 
 O aplicativo Expo exclui `backend/**` de seu TypeScript, lint e descoberta de
 testes. Os testes do backend usam o sufixo `*.backend.ts`, descoberto somente
-pela configuração própria do Vitest. O backend possui configurações e
-dependências Node próprias. Assim, dependências futuras do servidor não entram
-no bundle nem no ambiente de tipos do aplicativo.
+pela configuração própria do Vitest. O backend não importa `app/`, components,
+hooks, services, ferramentas, roteador, planejador, executor, cards ou
+navegação.
 
 ## Comandos locais
 
@@ -52,27 +124,18 @@ npm.cmd run build --prefix backend
 npm.cmd run smoke --prefix backend
 ```
 
-O build gera `backend/dist/main.js`. As opções do tsup ficam explícitas no
-script `build`, sem depender de um carregador dinâmico de configuração. O tsup
-acompanha o alias até a fonte
-canônica e incorpora os módulos importados no bundle, que não depende dos
-fontes do aplicativo em runtime.
+O build gera `backend/dist/main.js`. O smoke test apenas confirma que o bundle
+é executável e informa que o adaptador é `node:http` e não possui chamadas
+externas. Ele não abre uma porta nem injeta autenticação falsa.
 
-## Estratégia futura para o Render
+## Etapas posteriores
 
-O contexto do build deverá continuar sendo a raiz do repositório, pois ela
-contém tanto `backend/` quanto `contracts/`.
+Não fazem parte da Etapa 3.1.3B:
 
-Configuração planejada:
-
-```text
-Root Directory: vazio
-Build Command:
-npm ci --prefix backend --include=dev && npm run build --prefix backend
-
-Start Command futuro:
-npm start --prefix backend
-```
-
-O comando de início e a implantação não fazem parte da Etapa 3.1.3A. Nenhum
-serviço deve ser criado no Render nesta subetapa.
+- SDK, modelo ou prompt da OpenAI;
+- `safety_identifier`;
+- autenticação JWT/JWKS;
+- custos, tokens ou retries;
+- implantação no Render;
+- integração com o aplicativo;
+- ferramenta, roteamento ou interface de diagnóstico.

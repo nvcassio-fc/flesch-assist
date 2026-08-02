@@ -113,6 +113,9 @@ describe('RoteadorDeIntencoes', () => {
     ['cancelar agenda de hoje às 14h', 'agenda', 'preparar_cancelamento'],
     ['agendar dentista hoje às 9h', 'agenda', 'criar'],
     ['mostrar agenda de hoje', 'agenda', 'listar'],
+    ['diagnosticar problema no carro', 'diagnostico', 'analisar'],
+    ['meu motor esta falhando', 'diagnostico', 'analisar'],
+    ['acendeu uma luz no painel', 'diagnostico', 'analisar'],
     ['pesquisar falha técnica', 'conversa', 'pesquisa_provisoria'],
     ['acenda a luz', 'conversa', 'comando_desconhecido'],
   ])(
@@ -142,6 +145,15 @@ describe('RoteadorDeIntencoes', () => {
         })
       ).acao
     ).toBe('preparar_cancelamento');
+  });
+  it('preserva a prioridade da agenda sobre o diagnostico', () => {
+    expect(
+      rotearIntencao(
+        criarContextoGlobal({
+          textoOriginal: 'agendar diagnostico do carro amanha',
+        })
+      )
+    ).toMatchObject({ ferramenta: 'agenda', acao: 'criar' });
   });
 });
 

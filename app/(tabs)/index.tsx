@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -42,6 +42,7 @@ export default function HomeScreen() {
   );
   const execucaoEmAndamentoRef = useRef(false);
   const cancelarFalaAposProcessamentoRef = useRef(false);
+  const controladorExecucaoRef = useRef<AbortController | null>(null);
   const [sessaoId] = useState(criarIdSessao);
   const executarComandoRef = useRef<
     (comando: string, origem?: OrigemComando) => Promise<void>
@@ -58,6 +59,11 @@ export default function HomeScreen() {
 
   const processando = entradaVoz.estado === 'processando';
 
+  useEffect(
+    () => () => controladorExecucaoRef.current?.abort(),
+    [],
+  );
+
   async function executarComando(
     comando: string,
     origem: OrigemComando = 'texto'
@@ -69,13 +75,26 @@ export default function HomeScreen() {
     execucaoEmAndamentoRef.current = true;
     entradaVoz.cancelarEscuta();
     entradaVoz.marcarProcessando();
+    const controlador = new AbortController();
+    controladorExecucaoRef.current = controlador;
 
     try {
       await sintetizador.parar();
       const resultado = await processarComando(comando, {
         origem,
         sessaoId,
+        sinal: controlador.signal,
       });
+
+      if (
+        resultado.tipo === 'diagnostico' &&
+        resultado.erro &&
+        resultado.falha.codigo === 'CANCELADO'
+      ) {
+        cancelarFalaAposProcessamentoRef.current = false;
+        entradaVoz.marcarOcioso();
+        return;
+      }
 
       setResposta(resultado);
 
@@ -121,6 +140,10 @@ export default function HomeScreen() {
         })
       );
       entradaVoz.marcarErro();
+    } finally {
+      if (controladorExecucaoRef.current === controlador) {
+        controladorExecucaoRef.current = null;
+      }
       execucaoEmAndamentoRef.current = false;
     }
   }
@@ -172,6 +195,7 @@ export default function HomeScreen() {
         aoEncerrar={() => {
           if (entradaVoz.estado === 'processando') {
             cancelarFalaAposProcessamentoRef.current = true;
+            controladorExecucaoRef.current?.abort();
           }
           void entradaVoz.encerrarModoConversa(true);
         }}

@@ -1,7 +1,11 @@
 import { RespostaAssistente } from '../resposta-assistente';
 import { ContextoGlobal } from './contexto-global';
 
-export type IdFerramenta = 'agenda' | 'conversa' | (string & {});
+export type IdFerramenta =
+  | 'agenda'
+  | 'conversa'
+  | 'diagnostico'
+  | (string & {});
 
 export type CategoriaFerramenta =
   | 'produtividade'

@@ -12,6 +12,7 @@ export type ContextoGlobal = Readonly<{
   origem: OrigemComando;
   idioma: 'pt-BR';
   agora: string;
+  sinal?: AbortSignal;
   estadoConversacional?: EstadoConversacional;
 }>;
 
@@ -20,6 +21,7 @@ type DadosContextoGlobal = {
   origem?: OrigemComando;
   sessaoId?: string;
   agora?: string;
+  sinal?: AbortSignal;
   estadoConversacional?: EstadoConversacional;
 };
 
@@ -63,6 +65,7 @@ export function criarContextoGlobal({
   origem = 'texto',
   sessaoId = criarIdSessao(),
   agora = new Date().toISOString(),
+  sinal,
   estadoConversacional,
 }: DadosContextoGlobal): ContextoGlobal {
   return congelarContexto({
@@ -73,6 +76,7 @@ export function criarContextoGlobal({
     origem,
     idioma: 'pt-BR',
     agora,
+    sinal,
     estadoConversacional,
   });
 }

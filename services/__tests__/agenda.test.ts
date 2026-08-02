@@ -657,6 +657,16 @@ describe('assistente', () => {
     });
   });
 
+  it('mantem o diagnostico fechado sem porta segura configurada', async () => {
+    await expect(
+      processarComando('diagnosticar problema no carro')
+    ).resolves.toMatchObject({
+      tipo: 'diagnostico',
+      erro: true,
+      falha: { codigo: 'SERVICO_INDISPONIVEL' },
+    });
+  });
+
   it('usa a mesma fachada e resposta para texto e voz', async () => {
     const porTexto = await processarComando('acenda a luz', {
       origem: 'texto',

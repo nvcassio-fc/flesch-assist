@@ -27,6 +27,25 @@ function decisaoConversa(
   };
 }
 
+function decisaoDiagnostico(): DecisaoRoteamento {
+  return {
+    tipo: 'ferramenta',
+    ferramenta: 'diagnostico',
+    acao: 'analisar',
+    argumentos: {},
+    origem: 'regra-local',
+  };
+}
+
+function textoIndicaDiagnosticoAutomotivo(texto: string) {
+  if (/\bdiagn[oó]stic(?:o|ar)\b/i.test(texto)) return true;
+  const veiculo =
+    /\b(carro|ve[ií]culo|motor|freio|painel|pneu|c[aâ]mbio|bateria|radiador)\b/i;
+  const sintoma =
+    /\b(falha|falhando|barulho|luz|acendeu|cheiro|vazamento|aquece|aquecendo|superaquecendo|estranho|n[aã]o liga|n[aã]o funciona|problema)\b/i;
+  return veiculo.test(texto) && sintoma.test(texto);
+}
+
 export function rotearIntencao(
   contexto: ContextoGlobal
 ): DecisaoRoteamento {
@@ -86,6 +105,10 @@ export function rotearIntencao(
     texto.includes('compromissos')
   ) {
     return decisaoAgenda('listar');
+  }
+
+  if (textoIndicaDiagnosticoAutomotivo(texto)) {
+    return decisaoDiagnostico();
   }
 
   if (texto.includes('pesquisar')) {

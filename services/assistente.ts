@@ -11,6 +11,7 @@ export const MENSAGEM_ERRO_PROCESSAMENTO =
 type OpcoesProcessarComando = {
   origem?: OrigemComando;
   sessaoId?: string;
+  sinal?: AbortSignal;
 };
 
 export async function processarComando(
@@ -22,6 +23,7 @@ export async function processarComando(
       textoOriginal: comando,
       origem: opcoes.origem,
       sessaoId: opcoes.sessaoId,
+      sinal: opcoes.sinal,
     });
 
     return await executarSistemaDeFerramentas(contexto);

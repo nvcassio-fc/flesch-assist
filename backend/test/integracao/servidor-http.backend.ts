@@ -97,11 +97,11 @@ describe('servidor HTTP de diagnóstico', () => {
     expect(await resposta.json()).toEqual({
       status: 'ok',
       servico: 'flesch-assist-backend',
-      composicao: 'pronta',
     });
     expect(resposta.headers.get('x-correlation-id')).toBe(
       'correlacao-teste',
     );
+    expect(resposta.headers.get('x-request-id')).toBe('request-teste');
     expect(cenario.autenticador.chamadas).toBe(0);
     expect(cenario.provedor.chamadas).toBe(0);
   });
@@ -114,12 +114,11 @@ describe('servidor HTTP de diagnóstico', () => {
     } as unknown as ComposicaoBackend;
     const servidor = await abrir(incompleta);
 
-    const resposta = await fetch(`${servidor.urlBase}/health`);
+    const resposta = await fetch(`${servidor.urlBase}/ready`);
 
     expect(resposta.status).toBe(503);
     expect(await resposta.json()).toMatchObject({
       status: 'indisponivel',
-      composicao: 'incompleta',
     });
     expect(cenario.provedor.chamadas).toBe(0);
   });

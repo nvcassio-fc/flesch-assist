@@ -8,6 +8,11 @@ export type ContextoProvedorDiagnostico = Readonly<{
 }>;
 
 export interface ProvedorDiagnostico {
+  /**
+   * Fronteira atual de resultado único. Novos adaptadores não devem assumir que
+   * o transporte será sempre não-streaming; uma evolução futura poderá adicionar
+   * uma porta de eventos paralela sem quebrar este contrato.
+   */
   analisar(
     solicitacao: SolicitacaoDiagnosticoV1,
     contexto: ContextoProvedorDiagnostico,

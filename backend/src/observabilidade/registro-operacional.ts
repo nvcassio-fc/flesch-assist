@@ -4,6 +4,7 @@ export type EventoOperacionalBackend = Readonly<{
     | 'requisicao_cancelada'
     | 'falha_interna';
   idCorrelacao: string;
+  requestId: string;
   metodo: string;
   rota: string;
   duracaoMs: number;

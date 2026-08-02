@@ -39,6 +39,7 @@ yarn-error.*
 /backend/coverage/
 /backend/.env
 /backend/.env.*
+!/backend/.env.example
 
 # typescript
 *.tsbuildinfo

@@ -1,4 +1,5 @@
 export const ROTA_HEALTH = '/health';
+export const ROTA_READINESS = '/ready';
 export const ROTA_ANALISE_DIAGNOSTICO_V1 =
   '/v1/diagnosticos/analisar';
 export const LIMITE_CORPO_DIAGNOSTICO_PADRAO_BYTES = 32 * 1_024;

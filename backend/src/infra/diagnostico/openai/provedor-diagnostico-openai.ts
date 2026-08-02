@@ -47,10 +47,13 @@ type ConfiguracaoExecucaoProvedorOpenAI = Omit<
 function criarMetadadosInternos(
   inicioMs: number,
   agoraMonotonicoMs: () => number,
+  resposta?: Response,
 ) {
+  const uso = resposta?.usage;
   return {
     duracaoMs: Math.max(0, agoraMonotonicoMs() - inicioMs),
     tentativa: 1,
+    ...(uso ? { tokensEntrada: uso.input_tokens, tokensSaida: uso.output_tokens, tokensTotal: uso.total_tokens } : {}),
   } as const;
 }
 
@@ -171,6 +174,7 @@ export class ProvedorDiagnosticoOpenAI
         metadados: criarMetadadosInternos(
           inicioMs,
           this.agoraMonotonicoMs,
+          resposta,
         ),
       };
     } catch (erro) {

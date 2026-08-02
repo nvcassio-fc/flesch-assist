@@ -7,6 +7,7 @@ export type ContextoAutenticacaoRequisicao = Readonly<{
   rota: string;
   cabecalhos: CabecalhosRequisicao;
   idCorrelacao: string;
+  requestId: string;
   sinal: AbortSignal;
 }>;
 

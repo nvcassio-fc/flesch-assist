@@ -11,6 +11,7 @@ export async function iniciarServidorTeste(
     composicao,
     { limiteCorpoDiagnosticoBytes },
     () => 'correlacao-teste',
+    () => 'request-teste',
   );
   await new Promise<void>((resolve, reject) => {
     servidor.once('error', reject);

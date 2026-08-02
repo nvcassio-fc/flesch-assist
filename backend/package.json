@@ -11,6 +11,7 @@
     "test": "vitest run --configLoader runner",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"*.config.ts\"",
     "build": "tsup src/main.ts --no-config --format esm --platform node --target node20 --out-dir dist --sourcemap --clean --tsconfig tsconfig.json",
+    "start": "node dist/main.js serve",
     "smoke": "node dist/main.js"
   },
   "devDependencies": {

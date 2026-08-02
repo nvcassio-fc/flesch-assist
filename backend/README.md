@@ -4,8 +4,9 @@
 
 O backend permanece isolado do aplicativo Expo e compartilha somente a
 fronteira canônica de diagnóstico V1. A Etapa 3.1.3C adiciona a implementação
-OpenAI de `ProvedorDiagnostico`, sem compô-la em um servidor implantável e sem
-realizar chamadas externas durante build, testes ou smoke test.
+OpenAI de `ProvedorDiagnostico`. A Etapa 3.1.3D adiciona uma composição
+implantável fail-closed, autenticação provisória segura e controles operacionais,
+sem realizar chamadas externas durante build, testes, smoke test ou probes.
 
 O servidor usa `node:http`. As regras de aplicação e domínio não importam o
 adaptador HTTP, permitindo substituir o transporte futuramente sem alterar o
@@ -59,9 +60,13 @@ validação semântica ocorrem somente depois dela.
 
 ### `GET /health`
 
-Valida por inspeção se autenticador, caso de uso e provedor foram injetados.
-Não executa nenhum desses componentes e não realiza chamadas externas. Retorna
-200 quando a composição está pronta e 503 quando está incompleta.
+Liveness constante e extremamente leve. Não inspeciona a composição, não cria
+cliente OpenAI, não valida credenciais e não realiza operações externas.
+
+### `GET /ready`
+
+Readiness local da composição. Retorna 503 antes da prontidão ou durante o
+desligamento e nunca chama serviços externos.
 
 ### `POST /v1/diagnosticos/analisar`
 

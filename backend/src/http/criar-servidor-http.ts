@@ -7,22 +7,28 @@ import {
   normalizarConfiguracaoHttp,
   ROTA_ANALISE_DIAGNOSTICO_V1,
   ROTA_HEALTH,
+  ROTA_READINESS,
   type ConfiguracaoHttpBackend,
 } from './configuracao-http';
 import { enviarJson } from './respostas-http';
 import { analisarDiagnosticoHttp } from './rotas/analisar-diagnostico';
 import { responderHealth } from './rotas/health';
+import { responderReadiness } from './rotas/readiness';
+import { criarRequestId, type CriadorRequestId } from './request-id';
 
 export function criarServidorHttp(
   composicao: ComposicaoBackend,
   configuracao: ConfiguracaoHttpBackend = {},
   criadorCorrelacao: CriadorIdCorrelacao = criarIdCorrelacao,
+  criadorRequest: CriadorRequestId = criarRequestId,
 ) {
   const configuracaoNormalizada =
     normalizarConfiguracaoHttp(configuracao);
 
   return createServer((requisicao, resposta) => {
     const idCorrelacao = criadorCorrelacao();
+    const requestId = criadorRequest();
+    resposta.setHeader('X-Request-Id', requestId);
     const url = new URL(
       requisicao.url ?? '/',
       'http://flesch-assist.local',
@@ -39,7 +45,13 @@ export function criarServidorHttp(
         );
         return;
       }
-      responderHealth(resposta, composicao, idCorrelacao);
+      responderHealth(resposta, idCorrelacao);
+      return;
+    }
+
+    if (url.pathname === ROTA_READINESS) {
+      if (requisicao.method !== 'GET') { resposta.setHeader('Allow', 'GET'); enviarJson(resposta, 405, { erro: 'Método não permitido.' }, idCorrelacao); return; }
+      responderReadiness(resposta, composicao, idCorrelacao);
       return;
     }
 
@@ -60,6 +72,7 @@ export function criarServidorHttp(
         composicao,
         {
           idCorrelacao,
+          requestId,
           limiteCorpoBytes:
             configuracaoNormalizada.limiteCorpoDiagnosticoBytes,
         },

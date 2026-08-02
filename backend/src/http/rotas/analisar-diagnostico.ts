@@ -78,6 +78,7 @@ export async function analisarDiagnosticoHttp(
   composicao: ComposicaoBackend,
   opcoes: Readonly<{
     idCorrelacao: string;
+    requestId: string;
     limiteCorpoBytes: number;
   }>,
 ) {
@@ -86,6 +87,7 @@ export async function analisarDiagnosticoHttp(
   let status: number | undefined;
   let codigoErro: string | undefined;
   let bytesRecebidos: number | undefined;
+  let liberarConcorrencia: (() => void) | undefined;
 
   try {
     if (!composicaoBackendEstaPronta(composicao)) {
@@ -163,6 +165,7 @@ export async function analisarDiagnosticoHttp(
         rota: ROTA_ANALISE_DIAGNOSTICO_V1,
         cabecalhos: requisicao.headers,
         idCorrelacao: opcoes.idCorrelacao,
+        requestId: opcoes.requestId,
         sinal: controle.sinal,
       });
     } catch {
@@ -201,6 +204,12 @@ export async function analisarDiagnosticoHttp(
       return;
     }
 
+    const rateLimit = composicao.rateLimiter.consumir(autenticacao.identidade.clienteId);
+    if (!rateLimit.permitido) {
+      respostaHttp.setHeader('Retry-After', Math.ceil(rateLimit.tentarNovamenteEmMs / 1000));
+      const envio = enviarErro(respostaHttp, 429, 'LIMITE_ATINGIDO', 'O limite temporário do serviço foi atingido.', true, opcoes.idCorrelacao);
+      status = envio.status; codigoErro = 'LIMITE_ATINGIDO'; return;
+    }
     const entrada = interpretarEntradaDiagnostico(
       leitura.texto,
       requisicao.headers['x-execution-id'],
@@ -217,6 +226,17 @@ export async function analisarDiagnosticoHttp(
       status = envio.status;
       codigoErro = 'REQUISICAO_INVALIDA';
       return;
+    }
+
+    liberarConcorrencia = composicao.limiteConcorrencia.tentarAdquirir();
+    if (!liberarConcorrencia) {
+      const envio = enviarErro(respostaHttp, 429, 'LIMITE_ATINGIDO', 'O limite temporário do serviço foi atingido.', true, opcoes.idCorrelacao);
+      status = envio.status; codigoErro = 'LIMITE_ATINGIDO'; return;
+    }
+    const reservaOrcamento = composicao.orcamento.tentarReservar(composicao.custoMaximoPorRequisicaoMicroUsd);
+    if (!reservaOrcamento) {
+      const envio = enviarErro(respostaHttp, 429, 'LIMITE_ATINGIDO', 'O orçamento temporário do serviço foi atingido.', true, opcoes.idCorrelacao);
+      status = envio.status; codigoErro = 'LIMITE_ATINGIDO'; return;
     }
 
     const respostaCasoDeUso = await composicao.casoDeUso.executar(
@@ -272,6 +292,7 @@ export async function analisarDiagnosticoHttp(
             ? 'falha_interna'
             : 'requisicao_concluida',
         idCorrelacao: opcoes.idCorrelacao,
+        requestId: opcoes.requestId,
         metodo: 'POST',
         rota: ROTA_ANALISE_DIAGNOSTICO_V1,
         duracaoMs: Math.max(0, performance.now() - inicio),
@@ -285,5 +306,7 @@ export async function analisarDiagnosticoHttp(
       // O registro operacional nunca deve afetar a resposta HTTP.
     }
     controle.limpar();
+    liberarConcorrencia?.();
+    composicao.metricas.incrementar('backend_requisicoes_total', { rota: ROTA_ANALISE_DIAGNOSTICO_V1, status: String(status ?? 0) });
   }
 }

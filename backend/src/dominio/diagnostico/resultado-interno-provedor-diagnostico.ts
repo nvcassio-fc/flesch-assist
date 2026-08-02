@@ -8,6 +8,9 @@ import type {
 export type MetadadosInternosProvedorDiagnostico = Readonly<{
   duracaoMs?: number;
   tentativa?: number;
+  tokensEntrada?: number;
+  tokensSaida?: number;
+  tokensTotal?: number;
 }>;
 
 export type ConteudoDiagnosticoInterno = Readonly<{

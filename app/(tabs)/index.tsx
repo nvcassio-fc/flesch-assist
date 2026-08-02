@@ -12,6 +12,7 @@ import { BotaoMicrofone } from '../../components/BotaoMicrofone';
 import { BotaoModoConversa } from '../../components/BotaoModoConversa';
 import { RenderizadorDeRespostas } from '../../components/respostas/RenderizadorDeRespostas';
 import { useEntradaVoz } from '../../hooks/use-entrada-voz';
+import { useIdentidadeUsuario } from '../../contexts/identidade-usuario-context';
 import { processarComando } from '../../services/assistente';
 import { sintetizadorDeVoz } from '../../services/sintese-voz';
 import {
@@ -30,11 +31,13 @@ import {
 const sintetizador: SintetizadorDeVoz = sintetizadorDeVoz;
 
 export default function HomeScreen() {
+  const { identidade } = useIdentidadeUsuario();
+  const nomePreferido = identidade?.nomePreferido ?? '';
   const [texto, setTexto] = useState('');
   const [resposta, setResposta] = useState<RespostaAssistente>(
     criarRespostaConversa({
-      texto: 'Olá Cassio, pronto para ajudar.',
-      textoFalado: 'Olá Cassio, pronto para ajudar.',
+      texto: `Olá ${nomePreferido}, pronto para ajudar.`,
+      textoFalado: `Olá ${nomePreferido}, pronto para ajudar.`,
     })
   );
   const execucaoEmAndamentoRef = useRef(false);

@@ -1,4 +1,8 @@
 import { CasoDeUsoAnalisarDiagnostico } from '../aplicacao/diagnostico/caso-de-uso-analisar-diagnostico';
+import { CasoDeUsoResponderConversa, type ExecutorConversa } from '../aplicacao/conversa/caso-de-uso-responder-conversa';
+import { OrquestradorConversacionalIndisponivel, type OrquestradorConversacional } from '../dominio/conversa/orquestrador-conversacional';
+import type { RepositorioConversas } from '../dominio/conversa/repositorio-conversas';
+import { RepositorioConversasMemoria } from '../infra/conversa/repositorio-conversas-memoria';
 import type { AnalisadorDiagnostico } from '../aplicacao/diagnostico/caso-de-uso-analisar-diagnostico';
 import { PoliticaSegurancaDiagnosticoV1 } from '../dominio/diagnostico/politica-seguranca-diagnostico';
 import type { ProvedorDiagnostico } from '../dominio/diagnostico/provedor-diagnostico';
@@ -15,6 +19,9 @@ export type EstadoCicloVida = Readonly<{ pronto(): boolean; encerrando(): boolea
 export type ComposicaoBackend = Readonly<{
   autenticador: AutenticadorRequisicao;
   casoDeUso: AnalisadorDiagnostico;
+  casoDeUsoConversa: ExecutorConversa;
+  orquestradorConversacional: OrquestradorConversacional;
+  repositorioConversas: RepositorioConversas;
   provedor: ProvedorDiagnostico;
   registroOperacional: RegistroOperacional;
   metricas: MetricasBackend;
@@ -36,13 +43,29 @@ export type OpcoesComposicaoBackend = Readonly<{
   orcamento?: OrcamentoInterno;
   custoMaximoPorRequisicaoMicroUsd?: number;
   cicloVida?: EstadoCicloVida;
+  orquestradorConversacional?: OrquestradorConversacional;
+  repositorioConversas?: RepositorioConversas;
+  maxMensagensHistoricoConversa?: number;
+  maxTokensEntradaConversa?: number;
+  segredoChaveRepositorioConversas?: string;
 }>;
 
 export function criarComposicaoBackend(opcoes: OpcoesComposicaoBackend): ComposicaoBackend {
+  const orquestradorConversacional = opcoes.orquestradorConversacional ?? new OrquestradorConversacionalIndisponivel();
+  const repositorioConversas = opcoes.repositorioConversas ?? new RepositorioConversasMemoria(opcoes.maxMensagensHistoricoConversa ?? 20);
+  const segredoChaveRepositorioConversas = opcoes.segredoChaveRepositorioConversas ?? 'composicao-local-fail-closed-nao-implantavel';
   return {
     autenticador: opcoes.autenticador,
     provedor: opcoes.provedor,
     casoDeUso: new CasoDeUsoAnalisarDiagnostico(opcoes.provedor, new PoliticaSegurancaDiagnosticoV1(), opcoes.deadlineMs),
+    casoDeUsoConversa: new CasoDeUsoResponderConversa(orquestradorConversacional, repositorioConversas, {
+      deadlineMs: opcoes.deadlineMs ?? 40_000,
+      maxMensagensHistorico: opcoes.maxMensagensHistoricoConversa ?? 20,
+      maxTokensEntrada: opcoes.maxTokensEntradaConversa ?? 8_000,
+      segredoChaveRepositorio: segredoChaveRepositorioConversas,
+    }),
+    orquestradorConversacional,
+    repositorioConversas,
     registroOperacional: opcoes.registroOperacional ?? registroOperacionalNulo,
     metricas: opcoes.metricas ?? new MetricasBackendMemoria(),
     rateLimiter: opcoes.rateLimiter ?? new RateLimiterMemoria(Number.MAX_SAFE_INTEGER, 60_000),
@@ -51,6 +74,15 @@ export function criarComposicaoBackend(opcoes: OpcoesComposicaoBackend): Composi
     custoMaximoPorRequisicaoMicroUsd: opcoes.custoMaximoPorRequisicaoMicroUsd ?? 1,
     cicloVida: opcoes.cicloVida ?? { pronto: () => true, encerrando: () => false },
   };
+}
+
+export function composicaoConversaEstaPronta(composicao: ComposicaoBackend) {
+  return composicaoBackendEstaPronta(composicao)
+    && typeof composicao?.casoDeUsoConversa?.executar === 'function'
+    && typeof composicao?.orquestradorConversacional?.responder === 'function'
+    && (composicao.orquestradorConversacional as { disponivel?: boolean }).disponivel !== false
+    && typeof composicao?.repositorioConversas?.obter === 'function'
+    && typeof composicao?.repositorioConversas?.salvarTurno === 'function';
 }
 
 export function composicaoBackendEstaPronta(composicao: ComposicaoBackend) {

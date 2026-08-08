@@ -9,6 +9,9 @@
     "paths": {
       "@flesch/contracts/diagnostico/v1": [
         "../contracts/diagnostico/v1/index.ts"
+      ],
+      "@flesch/contracts/conversa/v1": [
+        "../contracts/conversa/v1/index.ts"
       ]
     },
     "types": [

@@ -1,4 +1,5 @@
 import { VERSAO_CONTRATO_DIAGNOSTICO_V1 } from '@flesch/contracts/diagnostico/v1';
+import { VERSAO_CONTRATO_CONVERSA_V1 } from '@flesch/contracts/conversa/v1';
 import { iniciarBackend } from './servidor/iniciar-backend';
 
 export {
@@ -24,11 +25,13 @@ export type {
 } from './infra/diagnostico/openai';
 
 const resumoFundacao = {
-  etapa: '3.1.3D',
+  etapa: 'C',
   contratoDiagnostico: VERSAO_CONTRATO_DIAGNOSTICO_V1,
+  contratoConversa: VERSAO_CONTRATO_CONVERSA_V1,
   adaptadorHttp: 'node:http',
   provedorOpenAI: 'composicao_implantavel_fail_closed',
   chamadaExternaNoSmokeTest: false,
+  ferramentasConversacionais: false,
 };
 
 if (process.argv[2] === 'serve') {

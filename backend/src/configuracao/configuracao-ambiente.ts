@@ -9,6 +9,7 @@ export type ConfiguracaoAmbienteBackend = Readonly<{
   maxConcurrency: number; rateLimitMax: number; rateLimitWindowMs: number;
   budgetWindowMs: number; budgetMaxCostMicroUsd: number;
   inputPriceMicroUsdPerMillion: number; outputPriceMicroUsdPerMillion: number;
+  conversationHistoryMaxMessages: number; conversationMaxInputTokens: number;
 }>;
 
 export class ErroConfiguracaoBackend extends Error {
@@ -56,5 +57,7 @@ export function carregarConfiguracaoAmbiente(env: Ambiente): ConfiguracaoAmbient
     rateLimitMax: inteiro(env, 'DIAGNOSTIC_RATE_LIMIT_MAX', 10, 10_000), rateLimitWindowMs: inteiro(env, 'DIAGNOSTIC_RATE_LIMIT_WINDOW_MS', 60_000, 86_400_000),
     budgetWindowMs: inteiro(env, 'DIAGNOSTIC_BUDGET_WINDOW_MS', 3_600_000, 86_400_000), budgetMaxCostMicroUsd: inteiro(env, 'DIAGNOSTIC_BUDGET_MAX_COST_MICRO_USD', 1_000_000),
     inputPriceMicroUsdPerMillion: inteiro(env, 'OPENAI_INPUT_PRICE_MICRO_USD_PER_MILLION', Number.NaN), outputPriceMicroUsdPerMillion: inteiro(env, 'OPENAI_OUTPUT_PRICE_MICRO_USD_PER_MILLION', Number.NaN),
+    conversationHistoryMaxMessages: inteiro(env, 'CONVERSATION_HISTORY_MAX_MESSAGES', 20, 100),
+    conversationMaxInputTokens: inteiro(env, 'CONVERSATION_MAX_INPUT_TOKENS', 8_000, 100_000),
   };
 }

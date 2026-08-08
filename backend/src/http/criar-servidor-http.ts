@@ -6,6 +6,7 @@ import { criarIdCorrelacao } from './correlacao-requisicao';
 import {
   normalizarConfiguracaoHttp,
   ROTA_ANALISE_DIAGNOSTICO_V1,
+  ROTA_CONVERSA_V1,
   ROTA_HEALTH,
   ROTA_READINESS,
   type ConfiguracaoHttpBackend,
@@ -14,6 +15,7 @@ import { enviarJson } from './respostas-http';
 import { analisarDiagnosticoHttp } from './rotas/analisar-diagnostico';
 import { responderHealth } from './rotas/health';
 import { responderReadiness } from './rotas/readiness';
+import { responderConversaHttp } from './rotas/responder-conversa';
 import { criarRequestId, type CriadorRequestId } from './request-id';
 
 export function criarServidorHttp(
@@ -77,6 +79,12 @@ export function criarServidorHttp(
             configuracaoNormalizada.limiteCorpoDiagnosticoBytes,
         },
       );
+      return;
+    }
+
+    if (url.pathname === ROTA_CONVERSA_V1) {
+      if (requisicao.method !== 'POST') { resposta.setHeader('Allow', 'POST'); enviarJson(resposta, 405, { erro: 'Metodo nao permitido.' }, idCorrelacao); return; }
+      void responderConversaHttp(requisicao, resposta, composicao, { idCorrelacao, requestId, limiteCorpoBytes: configuracaoNormalizada.limiteCorpoConversaBytes });
       return;
     }
 

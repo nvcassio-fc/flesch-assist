@@ -11,7 +11,10 @@ export async function iniciarBackend(env: Readonly<Record<string, string | undef
   let pronto = false; let encerrando = false;
   const cicloVida = { pronto: () => pronto, encerrando: () => encerrando };
   const composicao = criarComposicaoImplantavel(config, cicloVida);
-  const servidor = criarServidorHttp(composicao, { limiteCorpoDiagnosticoBytes: config.limiteCorpoBytes });
+  const servidor = criarServidorHttp(composicao, {
+    limiteCorpoDiagnosticoBytes: config.limiteCorpoBytes,
+    limiteCorpoConversaBytes: config.limiteCorpoBytes,
+  });
   await new Promise<void>((resolve, reject) => {
     servidor.once('error', reject);
     servidor.listen(config.port, config.host, () => { servidor.off('error', reject); pronto = true; resolve(); });

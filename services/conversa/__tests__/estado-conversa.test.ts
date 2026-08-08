@@ -81,4 +81,23 @@ describe('estado da conversa', () => {
     expect(atualizado.mensagens).toHaveLength(2);
     expect(atualizado.mensagens[1]).toMatchObject({ papel: 'assistente', resposta });
   });
+
+  it('preserva eventos de ferramenta no turno concluído sem alterar a mensagem', () => {
+    let estado = iniciarTurno(criarEstadoConversa(saudacao), 'Executar', 'texto');
+    const turno = estado.turnoAtivo!;
+    const eventos = [
+      { tipo: 'resposta_concluida' as const, resposta },
+    ];
+    estado = concluirTurno(
+      estado,
+      turno.id,
+      turno.geracao,
+      resposta,
+      '2026-08-08T10:00:00.000Z',
+      eventos
+    );
+
+    expect(estado.turnos[0].eventos).toEqual(eventos);
+    expect(estado.mensagens.at(-1)).toMatchObject({ papel: 'assistente', resposta });
+  });
 });

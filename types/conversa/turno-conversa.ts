@@ -1,5 +1,6 @@
 import type { OrigemComando } from '../ferramentas/contexto-global';
 import type { ConversaId } from './conversa';
+import type { EventoTurnoConversacional } from './evento-turno-conversacional';
 
 export type TurnoId = string;
 export type EstadoTurnoConversa =
@@ -15,5 +16,6 @@ export type TurnoConversa = Readonly<{
   estado: EstadoTurnoConversa;
   iniciadoEm: string;
   concluidoEm?: string;
+  eventos?: readonly EventoTurnoConversacional[];
   geracao: number;
 }>;

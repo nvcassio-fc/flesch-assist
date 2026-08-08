@@ -1,9 +1,10 @@
+import type { ResultadoTurnoConversacional } from '../types/conversa/evento-turno-conversacional';
 import {
   criarContextoGlobal,
-  OrigemComando,
+  type OrigemComando,
 } from '../types/ferramentas/contexto-global';
 import { criarRespostaConversa } from '../types/resposta-assistente';
-import { executarSistemaDeFerramentas } from './ferramentas/composicao';
+import { executarSistemaDeFerramentasDetalhado } from './ferramentas/composicao';
 
 export const MENSAGEM_ERRO_PROCESSAMENTO =
   'Não consegui processar esse comando agora. Tente novamente.';
@@ -18,6 +19,13 @@ export async function processarComando(
   comando: string,
   opcoes: OpcoesProcessarComando = {}
 ) {
+  return (await processarTurnoConversacional(comando, opcoes)).resposta;
+}
+
+export async function processarTurnoConversacional(
+  comando: string,
+  opcoes: OpcoesProcessarComando = {}
+): Promise<ResultadoTurnoConversacional> {
   try {
     const contexto = criarContextoGlobal({
       textoOriginal: comando,
@@ -25,14 +33,19 @@ export async function processarComando(
       sessaoId: opcoes.sessaoId,
       sinal: opcoes.sinal,
     });
-
-    return await executarSistemaDeFerramentas(contexto);
+    return await executarSistemaDeFerramentasDetalhado(contexto);
   } catch (error) {
     console.log('Erro ao processar comando:', error);
-    return criarRespostaConversa({
+    const resposta = criarRespostaConversa({
       texto: MENSAGEM_ERRO_PROCESSAMENTO,
       textoFalado: 'Não consegui processar esse comando agora.',
       erro: true,
+    });
+    return Object.freeze({
+      resposta,
+      eventos: Object.freeze([
+        Object.freeze({ tipo: 'resposta_concluida' as const, resposta }),
+      ]),
     });
   }
 }

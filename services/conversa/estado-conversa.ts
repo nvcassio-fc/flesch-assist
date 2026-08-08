@@ -2,6 +2,7 @@ import type { Conversa } from '../../types/conversa/conversa';
 import type { EstadoConversa } from '../../types/conversa/estado-conversa';
 import type { MensagemConversa } from '../../types/conversa/mensagem-conversa';
 import type { TurnoConversa } from '../../types/conversa/turno-conversa';
+import type { EventoTurnoConversacional } from '../../types/conversa/evento-turno-conversacional';
 import type { OrigemComando } from '../../types/ferramentas/contexto-global';
 import type { RespostaAssistente } from '../../types/resposta-assistente';
 
@@ -82,7 +83,8 @@ export function concluirTurno(
   turnoId: string,
   geracao: number,
   resposta: RespostaAssistente,
-  agora = new Date().toISOString()
+  agora = new Date().toISOString(),
+  eventos: readonly EventoTurnoConversacional[] = []
 ): EstadoConversa {
   const turno = estado.turnoAtivo;
   if (!turno || turno.id !== turnoId || turno.geracao !== geracao) {
@@ -100,6 +102,7 @@ export function concluirTurno(
     ...turno,
     estado: 'concluido',
     concluidoEm: agora,
+    eventos: Object.freeze([...eventos]),
   });
 
   return Object.freeze({

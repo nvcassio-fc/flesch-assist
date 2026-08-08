@@ -10,7 +10,7 @@ import {
 } from 'react';
 
 import { useIdentidadeUsuario } from './identidade-usuario-context';
-import { processarComando } from '../services/assistente';
+import { processarTurnoConversacional } from '../services/assistente';
 import {
   adicionarRespostaDoSistema,
   cancelarTurno,
@@ -80,7 +80,7 @@ export function ProvedorConversa({ children }: PropsWithChildren) {
       controladorRef.current = controlador;
 
       try {
-        const resposta = await processarComando(comando, {
+        const resultado = await processarTurnoConversacional(comando, {
           origem,
           sessaoId: sessaoIdRef.current,
           sinal: controlador.signal,
@@ -91,10 +91,17 @@ export function ProvedorConversa({ children }: PropsWithChildren) {
         }
 
         const concluido = atualizarEstado((atual) =>
-          concluirTurno(atual, turno.id, turno.geracao, resposta)
+          concluirTurno(
+            atual,
+            turno.id,
+            turno.geracao,
+            resultado.resposta,
+            undefined,
+            resultado.eventos
+          )
         );
         const respostaAceita = concluido !== iniciado && !concluido.turnoAtivo;
-        return { resposta: respostaAceita ? resposta : null, aceita: true };
+        return { resposta: respostaAceita ? resultado.resposta : null, aceita: true };
       } catch (erro) {
         atualizarEstado((atual) => cancelarTurno(atual, turno.id, turno.geracao));
         throw erro;

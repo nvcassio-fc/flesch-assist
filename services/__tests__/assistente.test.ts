@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../ferramentas/composicao', () => ({
-  executarSistemaDeFerramentas: vi.fn(),
+  executarSistemaDeFerramentasDetalhado: vi.fn(),
 }));
 
 import {
   MENSAGEM_ERRO_PROCESSAMENTO,
   processarComando,
 } from '../assistente';
-import { executarSistemaDeFerramentas } from '../ferramentas/composicao';
+import { executarSistemaDeFerramentasDetalhado } from '../ferramentas/composicao';
 
-const executarSistemaMock = vi.mocked(executarSistemaDeFerramentas);
+const executarSistemaMock = vi.mocked(executarSistemaDeFerramentasDetalhado);
 
 describe('fachada do assistente', () => {
   beforeEach(() => {

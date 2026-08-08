@@ -34,6 +34,7 @@ export type MetadadosFerramenta = Readonly<{
 
 export type ChamadaFerramenta<TArgumentos = unknown> = Readonly<{
   idExecucao: string;
+  idChamada?: string;
   ferramenta: IdFerramenta;
   acao: string;
   argumentos: TArgumentos;

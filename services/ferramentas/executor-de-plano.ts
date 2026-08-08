@@ -1,9 +1,22 @@
-import { ContextoGlobal } from '../../types/ferramentas/contexto-global';
-import {
+import type { ContextoGlobal } from '../../types/ferramentas/contexto-global';
+import type { ChamadaFerramenta } from '../../types/ferramentas/ferramenta';
+import type {
   PlanoDeExecucao,
   ResultadoDoPlano,
 } from '../../types/ferramentas/plano-de-execucao';
-import { RegistroDeFerramentas } from './registro-de-ferramentas';
+import type { RegistroDeFerramentas } from './registro-de-ferramentas';
+
+export async function executarChamadaFerramenta(
+  chamada: ChamadaFerramenta<Readonly<Record<string, unknown>>>,
+  contexto: ContextoGlobal,
+  registro: RegistroDeFerramentas
+): Promise<ResultadoDoPlano> {
+  const ferramenta = registro.obter(chamada.ferramenta);
+  if (!ferramenta) {
+    throw new Error(`Ferramenta não registrada: ${chamada.ferramenta}.`);
+  }
+  return ferramenta.executar(chamada, contexto);
+}
 
 export async function executarPlano(
   plano: PlanoDeExecucao,
@@ -17,21 +30,14 @@ export async function executarPlano(
   }
 
   const etapa = plano.etapas[0];
-  const ferramenta = registro.obter(etapa.ferramenta);
-
-  if (!ferramenta) {
-    throw new Error(
-      `Ferramenta não registrada: ${etapa.ferramenta}.`
-    );
-  }
-
-  return ferramenta.executar(
-    {
+  return executarChamadaFerramenta(
+    Object.freeze({
       idExecucao: contexto.execucaoId,
       ferramenta: etapa.ferramenta,
       acao: etapa.acao,
       argumentos: etapa.argumentos,
-    },
-    contexto
+    }),
+    contexto,
+    registro
   );
 }

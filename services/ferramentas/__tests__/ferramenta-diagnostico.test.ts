@@ -150,5 +150,18 @@ describe('Composicao da FerramentaDiagnostico', () => {
     expect(sistema.registro.listar().map(({ metadados }) => metadados.id)).toEqual(
       ['agenda', 'diagnostico', 'conversa'],
     );
+    expect(
+      sistema.registro
+        .listarDefinicoes({ somenteDisponiveis: true })
+        .map(({ nome }) => nome)
+    ).toEqual([
+      'agenda_listar',
+      'agenda_criar',
+      'agenda_preparar_cancelamento',
+      'agenda_selecionar_cancelamento',
+      'agenda_confirmar_cancelamento',
+      'agenda_desistir_cancelamento',
+      'diagnostico_analisar',
+    ]);
   });
 });

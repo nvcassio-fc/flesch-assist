@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
@@ -10,115 +11,80 @@ import {
 
 import { BotaoMicrofone } from '../../components/BotaoMicrofone';
 import { BotaoModoConversa } from '../../components/BotaoModoConversa';
-import { RenderizadorDeRespostas } from '../../components/respostas/RenderizadorDeRespostas';
+import { HistoricoConversa } from '../../components/conversa/HistoricoConversa';
+import { ThemedText } from '../../components/themed-text';
+import { ThemedView } from '../../components/themed-view';
+import { useConversa } from '../../contexts/conversa-context';
 import { useEntradaVoz } from '../../hooks/use-entrada-voz';
-import { useIdentidadeUsuario } from '../../contexts/identidade-usuario-context';
-import { processarComando } from '../../services/assistente';
+import { useThemeColor } from '../../hooks/use-theme-color';
 import { sintetizadorDeVoz } from '../../services/sintese-voz';
-import {
-  criarIdSessao,
-  OrigemComando,
-} from '../../types/ferramentas/contexto-global';
-import {
-  criarRespostaConversa,
-  RespostaAssistente,
-} from '../../types/resposta-assistente';
+import type { OrigemComando } from '../../types/ferramentas/contexto-global';
+import { criarRespostaConversa } from '../../types/resposta-assistente';
 import {
   ErroSinteseInterrompida,
-  SintetizadorDeVoz,
+  type SintetizadorDeVoz,
 } from '../../types/sintetizador-de-voz';
 
 const sintetizador: SintetizadorDeVoz = sintetizadorDeVoz;
 
 export default function HomeScreen() {
-  const { identidade } = useIdentidadeUsuario();
-  const nomePreferido = identidade?.nomePreferido ?? '';
+  const { estado, enviarMensagem, cancelarProcessamento, adicionarRespostaSistema } = useConversa();
   const [texto, setTexto] = useState('');
-  const [resposta, setResposta] = useState<RespostaAssistente>(
-    criarRespostaConversa({
-      texto: `Olá ${nomePreferido}, pronto para ajudar.`,
-      textoFalado: `Olá ${nomePreferido}, pronto para ajudar.`,
-    })
-  );
   const execucaoEmAndamentoRef = useRef(false);
   const cancelarFalaAposProcessamentoRef = useRef(false);
-  const controladorExecucaoRef = useRef<AbortController | null>(null);
-  const [sessaoId] = useState(criarIdSessao);
   const executarComandoRef = useRef<
     (comando: string, origem?: OrigemComando) => Promise<void>
   >(async () => {});
+  const corBorda = useThemeColor({}, 'icon');
+  const corDestaque = useThemeColor({}, 'tint');
+  const corTexto = useThemeColor({}, 'text');
+  const corFundo = useThemeColor({}, 'background');
 
   const entradaVoz = useEntradaVoz({
     sintetizadorDeVoz: sintetizador,
-    aoRespostaDoSistema: setResposta,
+    aoRespostaDoSistema: adicionarRespostaSistema,
     aoComandoReconhecido: async (comando) => {
       setTexto(comando);
       await executarComandoRef.current(comando, 'voz');
     },
   });
 
-  const processando = entradaVoz.estado === 'processando';
+  const processando = entradaVoz.estado === 'processando' || estado.turnoAtivo !== null;
 
-  useEffect(
-    () => () => controladorExecucaoRef.current?.abort(),
-    [],
-  );
+  useEffect(() => () => cancelarProcessamento(), [cancelarProcessamento]);
 
-  async function executarComando(
-    comando: string,
-    origem: OrigemComando = 'texto'
-  ) {
-    if (execucaoEmAndamentoRef.current) {
-      return;
-    }
+  async function executarComando(comando: string, origem: OrigemComando = 'texto') {
+    if (execucaoEmAndamentoRef.current || !comando.trim()) return;
 
     execucaoEmAndamentoRef.current = true;
     entradaVoz.cancelarEscuta();
     entradaVoz.marcarProcessando();
-    const controlador = new AbortController();
-    controladorExecucaoRef.current = controlador;
 
     try {
       await sintetizador.parar();
-      const resultado = await processarComando(comando, {
-        origem,
-        sessaoId,
-        sinal: controlador.signal,
-      });
-
-      if (
-        resultado.tipo === 'diagnostico' &&
-        resultado.erro &&
-        resultado.falha.codigo === 'CANCELADO'
-      ) {
+      const resultado = await enviarMensagem(comando, origem);
+      if (!resultado.aceita || !resultado.resposta) {
         cancelarFalaAposProcessamentoRef.current = false;
         entradaVoz.marcarOcioso();
         return;
       }
 
-      setResposta(resultado);
-
-      if (!resultado.erro) {
-        setTexto('');
-      }
-
+      if (!resultado.resposta.erro) setTexto('');
       if (cancelarFalaAposProcessamentoRef.current) {
         cancelarFalaAposProcessamentoRef.current = false;
         entradaVoz.marcarOcioso();
-        execucaoEmAndamentoRef.current = false;
         return;
       }
 
       entradaVoz.marcarFalando();
-
       try {
-        await sintetizador.falar(resultado.textoFalado);
+        await sintetizador.falar(resultado.resposta.textoFalado);
         entradaVoz.notificarTtsConcluido();
       } catch (erro) {
         if (erro instanceof ErroSinteseInterrompida) {
           entradaVoz.notificarTtsInterrompido();
         } else {
-          setResposta(
+          adicionarRespostaSistema(
             criarRespostaConversa({
               texto: 'Não consegui reproduzir a resposta em voz alta.',
               textoFalado: 'Não consegui reproduzir a resposta em voz alta.',
@@ -127,12 +93,10 @@ export default function HomeScreen() {
           );
           entradaVoz.marcarErro();
         }
-      } finally {
-        execucaoEmAndamentoRef.current = false;
       }
-    } catch (error) {
-      console.log('Erro na tela principal:', error);
-      setResposta(
+    } catch (erro) {
+      console.log('Erro na tela principal:', erro);
+      adicionarRespostaSistema(
         criarRespostaConversa({
           texto: 'Não consegui executar o comando. Tente novamente.',
           textoFalado: 'Não consegui executar o comando. Tente novamente.',
@@ -141,9 +105,6 @@ export default function HomeScreen() {
       );
       entradaVoz.marcarErro();
     } finally {
-      if (controladorExecucaoRef.current === controlador) {
-        controladorExecucaoRef.current = null;
-      }
       execucaoEmAndamentoRef.current = false;
     }
   }
@@ -151,129 +112,76 @@ export default function HomeScreen() {
   executarComandoRef.current = executarComando;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.titulo}>Flesch Assist</Text>
-
-      <Text style={styles.subtitulo}>
-        Seu assistente pessoal automotivo
-      </Text>
-
-      <TextInput
-        placeholder="Digite um comando..."
-        placeholderTextColor="#999"
-        style={styles.input}
-        value={texto}
-        onChangeText={setTexto}
-        editable={!processando}
-      />
-
-      <TouchableOpacity
-        style={[styles.botao, processando && styles.botaoDesabilitado]}
-        onPress={() => executarComando(texto)}
-        disabled={processando}
+    <ThemedView style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.container}
       >
-        {processando ? (
-          <View style={styles.conteudoProcessando}>
-            <ActivityIndicator color="#000" />
-            <Text style={styles.textoBotao}>Processando...</Text>
-          </View>
-        ) : (
-          <Text style={styles.textoBotao}>Executar</Text>
-        )}
-      </TouchableOpacity>
+        <View style={[styles.cabecalho, { borderBottomColor: corBorda }]}>
+          <ThemedText type="title">Flesch Assist</ThemedText>
+          <ThemedText>Seu assistente pessoal automotivo</ThemedText>
+        </View>
 
-      <BotaoMicrofone
-        estado={entradaVoz.estado}
-        aoPressionar={entradaVoz.iniciarEscuta}
-        desabilitado={entradaVoz.modoConversaAtivo}
-      />
+        <HistoricoConversa mensagens={estado.mensagens} />
 
-      <BotaoModoConversa
-        ativo={entradaVoz.modoConversaAtivo}
-        estado={entradaVoz.estado}
-        aoIniciar={entradaVoz.iniciarModoConversa}
-        aoEncerrar={() => {
-          if (entradaVoz.estado === 'processando') {
-            cancelarFalaAposProcessamentoRef.current = true;
-            controladorExecucaoRef.current?.abort();
-          }
-          void entradaVoz.encerrarModoConversa(true);
-        }}
-      />
+        {entradaVoz.estado === 'escutando' && entradaVoz.transcricaoParcial ? (
+          <ThemedText style={styles.transcricaoParcial}>
+            Ouvindo: {entradaVoz.transcricaoParcial}
+          </ThemedText>
+        ) : null}
 
-      {entradaVoz.estado === 'escutando' &&
-      entradaVoz.transcricaoParcial ? (
-        <Text style={styles.transcricaoParcial}>
-          Ouvindo: {entradaVoz.transcricaoParcial}
-        </Text>
-      ) : null}
+        <View style={[styles.compositor, { borderTopColor: corBorda }]}>
+          <TextInput
+            accessibilityLabel="Mensagem"
+            multiline
+            placeholder="Digite uma mensagem..."
+            placeholderTextColor={corBorda}
+            style={[styles.input, { borderColor: corBorda, color: corTexto, backgroundColor: corFundo }]}
+            value={texto}
+            onChangeText={setTexto}
+            editable={!processando}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.botao, { borderColor: corDestaque }, processando && styles.desabilitado]}
+            onPress={() => void executarComando(texto)}
+            disabled={processando || !texto.trim()}
+          >
+            {processando ? <ActivityIndicator color={corDestaque} /> : <ThemedText type="defaultSemiBold">Enviar</ThemedText>}
+          </TouchableOpacity>
+        </View>
 
-      <RenderizadorDeRespostas resposta={resposta} />
-    </View>
+        <View style={styles.controlesVoz}>
+          <BotaoMicrofone
+            estado={entradaVoz.estado}
+            aoPressionar={entradaVoz.iniciarEscuta}
+            desabilitado={entradaVoz.modoConversaAtivo}
+          />
+          <BotaoModoConversa
+            ativo={entradaVoz.modoConversaAtivo}
+            estado={entradaVoz.estado}
+            aoIniciar={entradaVoz.iniciarModoConversa}
+            aoEncerrar={() => {
+              if (estado.turnoAtivo) {
+                cancelarFalaAposProcessamentoRef.current = true;
+                cancelarProcessamento();
+              }
+              void entradaVoz.encerrarModoConversa(true);
+            }}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0B0F14',
-    justifyContent: 'center',
-    padding: 20,
-  },
-
-  titulo: {
-    color: '#00BFFF',
-    fontSize: 34,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-
-  subtitulo: {
-    color: '#FFF',
-    textAlign: 'center',
-    marginBottom: 40,
-    fontSize: 16,
-  },
-
-  input: {
-    backgroundColor: '#1A1F25',
-    color: '#FFF',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 20,
-    fontSize: 16,
-  },
-
-  botao: {
-    backgroundColor: '#00BFFF',
-    padding: 18,
-    borderRadius: 15,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-
-  botaoDesabilitado: {
-    opacity: 0.65,
-  },
-
-  conteudoProcessando: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-
-  textoBotao: {
-    color: '#000',
-    fontWeight: 'bold',
-    fontSize: 18,
-  },
-
-  transcricaoParcial: {
-    color: '#FFF',
-    fontSize: 14,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-
+  container: { flex: 1 },
+  cabecalho: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingBottom: 12, paddingTop: 12 },
+  compositor: { alignItems: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, padding: 12 },
+  input: { borderRadius: 16, borderWidth: 1, flex: 1, fontSize: 16, maxHeight: 110, minHeight: 48, paddingHorizontal: 14, paddingVertical: 12 },
+  botao: { alignItems: 'center', borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 48, minWidth: 70, paddingHorizontal: 12 },
+  desabilitado: { opacity: 0.55 },
+  controlesVoz: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', paddingBottom: 10, paddingHorizontal: 12 },
+  transcricaoParcial: { paddingHorizontal: 20, paddingVertical: 6, textAlign: 'center' },
 });

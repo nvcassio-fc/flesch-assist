@@ -63,9 +63,60 @@ export class CasoDeUsoResponderConversa {
         if (falha.causa === 'cancelamento') throw new ErroExecucaoConversaCancelada();
         return erro('TEMPO_LIMITE', 'O tempo limite da conversa foi atingido.', true, contexto.idCorrelacao);
       }
+      registrarFalhaOrquestradorConversa(falha, contexto.idCorrelacao);
       return erro('SERVICO_INDISPONIVEL', 'O servico conversacional nao esta disponivel agora.', true, contexto.idCorrelacao);
     }
   }
+}
+
+type CampoFalhaSeguro = string | number;
+
+function registrarFalhaOrquestradorConversa(falha: unknown, idCorrelacao: string) {
+  try {
+    const nomeExcecao = lerCampoFalha(falha, ['name']);
+    const mensagem = typeof falha === 'string' ? sanitizarTextoFalha(falha) : lerCampoFalha(falha, ['message']);
+    const statusHttp = lerCampoFalha(falha, ['status', 'statusCode']);
+    const code = lerCampoFalha(falha, ['code']);
+    const type = lerCampoFalha(falha, ['type']);
+    const requestId = lerCampoFalha(falha, ['request_id', 'requestId']);
+    const registro = {
+      timestamp: new Date().toISOString(),
+      nivel: 'error',
+      evento: 'falha_orquestrador_conversa',
+      servico: 'flesch-assist-backend',
+      idCorrelacao,
+      ...(nomeExcecao === undefined ? {} : { nomeExcecao }),
+      ...(mensagem === undefined ? {} : { mensagem }),
+      ...(statusHttp === undefined ? {} : { statusHttp }),
+      ...(code === undefined ? {} : { code }),
+      ...(type === undefined ? {} : { type }),
+      ...(requestId === undefined ? {} : { requestId }),
+    };
+    process.stderr.write(`${JSON.stringify(registro)}\n`);
+  } catch {
+    return;
+  }
+}
+
+function lerCampoFalha(falha: unknown, nomes: readonly string[]): CampoFalhaSeguro | undefined {
+  if (falha === null || (typeof falha !== 'object' && typeof falha !== 'function')) return undefined;
+  for (const nome of nomes) {
+    try {
+      const valor = (falha as Record<string, unknown>)[nome];
+      if (typeof valor === 'string') return sanitizarTextoFalha(valor);
+      if (typeof valor === 'number' && Number.isFinite(valor)) return valor;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function sanitizarTextoFalha(texto: string) {
+  return texto
+    .replace(/(API key provided:\s*)[^\r\n]*/gi, '$1[MASCARADO]')
+    .replace(/(Bearer\s+)[^\r\n]*/gi, '$1[MASCARADO]')
+    .replace(/\bsk-[A-Za-z0-9_-]+/gi, '[MASCARADO]');
 }
 
 function estimarTokens(texto: string) { return Math.ceil(texto.length / 4); }

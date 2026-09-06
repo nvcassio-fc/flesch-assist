@@ -1,5 +1,5 @@
 import { VERSAO_CONTRATO_CONVERSA_V1 } from '@flesch/contracts/conversa/v1';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 
 import { CasoDeUsoResponderConversa, ErroExecucaoConversaCancelada } from '../../src/aplicacao/conversa/caso-de-uso-responder-conversa';
@@ -65,5 +65,69 @@ describe('CasoDeUsoResponderConversa', () => {
     const chave = createHmac('sha256', 'segredo-de-testes-com-mais-de-32-bytes')
       .update('cliente-1\u0000conversa-1').digest('hex');
     expect(cenario.repositorio.obter(chave).mensagens).toHaveLength(0);
+  });
+
+  it('registra falha segura do orquestrador e preserva a resposta generica', async () => {
+    const falha = Object.assign(
+      new Error([
+        'Falha com sk-exemplo-nao-real',
+        'Authorization: Bearer token-bearer-nao-real',
+        'API key provided: chave-api-nao-real',
+      ].join('\n')),
+      {
+        status: 401,
+        code: 'invalid_api_key',
+        type: 'invalid_request_error',
+        request_id: 'req-teste-1',
+        stack: 'stack-nao-deve-ser-registrado',
+        headers: { authorization: 'Bearer cabecalho-nao-deve-ser-registrado' },
+        body: { mensagem: 'corpo-nao-deve-ser-registrado' },
+      },
+    );
+    const cenario = criar(new OrquestradorConversacionalFalso(async () => { throw falha; }));
+    const escrita = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    try {
+      const resposta = await cenario.caso.executar(base, { clienteId: 'cliente-1', idCorrelacao: 'corr-log-1' });
+      expect(resposta).toEqual({
+        sucesso: false,
+        versao: VERSAO_CONTRATO_CONVERSA_V1,
+        erro: {
+          codigo: 'SERVICO_INDISPONIVEL',
+          mensagem: 'O servico conversacional nao esta disponivel agora.',
+          podeTentarNovamente: true,
+          idCorrelacao: 'corr-log-1',
+        },
+      });
+
+      expect(escrita).toHaveBeenCalledOnce();
+      const linha = String(escrita.mock.calls[0]?.[0]);
+      const registro = JSON.parse(linha) as Record<string, unknown>;
+      expect(registro).toMatchObject({
+        nivel: 'error',
+        evento: 'falha_orquestrador_conversa',
+        servico: 'flesch-assist-backend',
+        idCorrelacao: 'corr-log-1',
+        nomeExcecao: 'Error',
+        statusHttp: 401,
+        code: 'invalid_api_key',
+        type: 'invalid_request_error',
+        requestId: 'req-teste-1',
+      });
+      expect(Number.isNaN(Date.parse(String(registro.timestamp)))).toBe(false);
+      expect(registro.mensagem).toBe([
+        'Falha com [MASCARADO]',
+        'Authorization: Bearer [MASCARADO]',
+        'API key provided: [MASCARADO]',
+      ].join('\n'));
+      expect(linha).not.toContain('sk-exemplo-nao-real');
+      expect(linha).not.toContain('token-bearer-nao-real');
+      expect(linha).not.toContain('chave-api-nao-real');
+      expect(linha).not.toContain('stack-nao-deve-ser-registrado');
+      expect(linha).not.toContain('cabecalho-nao-deve-ser-registrado');
+      expect(linha).not.toContain('corpo-nao-deve-ser-registrado');
+    } finally {
+      escrita.mockRestore();
+    }
   });
 });

@@ -2,6 +2,7 @@ import type { ConfiguracaoAmbienteBackend } from '../configuracao/configuracao-a
 import { AutenticadorTokenEstatico } from '../http/autenticacao/autenticador-token-estatico';
 import { criarProvedorDiagnosticoOpenAI } from '../infra/diagnostico/openai';
 import { criarOrquestradorConversacionalOpenAI } from '../infra/conversa/openai/orquestrador-conversacional-openai';
+import { criarGeradorSessaoRealtimeOpenAI } from '../infra/realtime/openai/gerador-sessao-realtime-openai';
 import { MetricasBackendMemoria } from '../observabilidade/metricas-backend';
 import { ProvedorDiagnosticoObservavel } from '../observabilidade/provedor-observavel';
 import { RegistroOperacionalJson } from '../observabilidade/registro-json';
@@ -33,5 +34,10 @@ export function criarComposicaoImplantavel(config: ConfiguracaoAmbienteBackend, 
     maxMensagensHistoricoConversa: config.conversationHistoryMaxMessages,
     maxTokensEntradaConversa: config.conversationMaxInputTokens,
     segredoChaveRepositorioConversas: config.safetyHmacSecret,
+    geradorSessaoRealtime: criarGeradorSessaoRealtimeOpenAI({
+      apiKey: config.openaiApiKey,
+      segredoSafetyIdentifier: config.safetyHmacSecret,
+      timeoutMs: config.deadlineMs,
+    }),
   });
 }

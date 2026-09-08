@@ -22,15 +22,64 @@ async function criarServidor(orquestrador?: OrquestradorConversacionalFalso) {
   return { servidor, composicao };
 }
 
-async function postar(url: string, turnoId = 'turno-1', mensagem = 'Ola') {
+async function postar(
+  url: string,
+  turnoId = 'turno-1',
+  mensagem = 'Ola',
+  adicionais: Record<string, unknown> = {},
+) {
   return fetch(`${url}/v1/conversas/responder`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Teste credencial-secreta' },
-    body: JSON.stringify({ versao: VERSAO_CONTRATO_CONVERSA_V1, conversaId: 'conversa-1', turnoId, mensagem }),
+    body: JSON.stringify({ versao: VERSAO_CONTRATO_CONVERSA_V1, conversaId: 'conversa-1', turnoId, mensagem, ...adicionais }),
   });
 }
 
 describe('rota conversacional paralela', () => {
+  it('faz ida e volta de uma ferramenta local antes da resposta final', async () => {
+    const orquestrador = new OrquestradorConversacionalFalso(async () => ({
+      chamada: { id: 'chamada-1', nome: 'agenda_listar', argumentos: {} },
+      concluir: async (resultado) => ({
+        texto: `Resultado recebido: ${String(resultado.sucesso)}`,
+      }),
+    }));
+    const { servidor } = await criarServidor(orquestrador);
+    const primeira = await postar(
+      servidor.urlBase,
+      'turno-agenda',
+      'O que tenho na agenda?',
+      { ferramentas: ['agenda_listar'] },
+    );
+    expect(primeira.status).toBe(200);
+    const chamada = await primeira.json() as RespostaConversaV1;
+    expect(chamada).toMatchObject({
+      sucesso: true,
+      tipo: 'chamar_ferramenta',
+      chamada: { id: 'chamada-1', nome: 'agenda_listar' },
+    });
+
+    const segunda = await postar(
+      servidor.urlBase,
+      'turno-agenda',
+      'O que tenho na agenda?',
+      {
+        ferramentas: ['agenda_listar'],
+        resultadoFerramenta: {
+          chamadaId: 'chamada-1',
+          nome: 'agenda_listar',
+          sucesso: true,
+          conteudo: { texto: 'Sem compromissos hoje.' },
+        },
+      },
+    );
+    expect(segunda.status).toBe(200);
+    await expect(segunda.json()).resolves.toMatchObject({
+      sucesso: true,
+      tipo: 'resposta',
+      mensagem: { texto: 'Resultado recebido: true' },
+    });
+  });
+
   it('responde diretamente e mantem contexto entre requisicoes autenticadas', async () => {
     const orquestrador = new OrquestradorConversacionalFalso();
     const { servidor } = await criarServidor(orquestrador);

@@ -12,6 +12,9 @@
       ],
       "@flesch/contracts/conversa/v1": [
         "../contracts/conversa/v1/index.ts"
+      ],
+      "@flesch/contracts/realtime/v1": [
+        "../contracts/realtime/v1/index.ts"
       ]
     },
     "types": [

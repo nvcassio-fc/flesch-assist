@@ -2,6 +2,10 @@ import { CasoDeUsoAnalisarDiagnostico } from '../aplicacao/diagnostico/caso-de-u
 import { CasoDeUsoResponderConversa, type ExecutorConversa } from '../aplicacao/conversa/caso-de-uso-responder-conversa';
 import { OrquestradorConversacionalIndisponivel, type OrquestradorConversacional } from '../dominio/conversa/orquestrador-conversacional';
 import type { RepositorioConversas } from '../dominio/conversa/repositorio-conversas';
+import {
+  GeradorSessaoRealtimeIndisponivel,
+  type GeradorSessaoRealtime,
+} from '../dominio/realtime/gerador-sessao-realtime';
 import { RepositorioConversasMemoria } from '../infra/conversa/repositorio-conversas-memoria';
 import type { AnalisadorDiagnostico } from '../aplicacao/diagnostico/caso-de-uso-analisar-diagnostico';
 import { PoliticaSegurancaDiagnosticoV1 } from '../dominio/diagnostico/politica-seguranca-diagnostico';
@@ -22,6 +26,7 @@ export type ComposicaoBackend = Readonly<{
   casoDeUsoConversa: ExecutorConversa;
   orquestradorConversacional: OrquestradorConversacional;
   repositorioConversas: RepositorioConversas;
+  geradorSessaoRealtime: GeradorSessaoRealtime;
   provedor: ProvedorDiagnostico;
   registroOperacional: RegistroOperacional;
   metricas: MetricasBackend;
@@ -48,12 +53,15 @@ export type OpcoesComposicaoBackend = Readonly<{
   maxMensagensHistoricoConversa?: number;
   maxTokensEntradaConversa?: number;
   segredoChaveRepositorioConversas?: string;
+  geradorSessaoRealtime?: GeradorSessaoRealtime;
 }>;
 
 export function criarComposicaoBackend(opcoes: OpcoesComposicaoBackend): ComposicaoBackend {
   const orquestradorConversacional = opcoes.orquestradorConversacional ?? new OrquestradorConversacionalIndisponivel();
   const repositorioConversas = opcoes.repositorioConversas ?? new RepositorioConversasMemoria(opcoes.maxMensagensHistoricoConversa ?? 20);
   const segredoChaveRepositorioConversas = opcoes.segredoChaveRepositorioConversas ?? 'composicao-local-fail-closed-nao-implantavel';
+  const geradorSessaoRealtime =
+    opcoes.geradorSessaoRealtime ?? new GeradorSessaoRealtimeIndisponivel();
   return {
     autenticador: opcoes.autenticador,
     provedor: opcoes.provedor,
@@ -66,6 +74,7 @@ export function criarComposicaoBackend(opcoes: OpcoesComposicaoBackend): Composi
     }),
     orquestradorConversacional,
     repositorioConversas,
+    geradorSessaoRealtime,
     registroOperacional: opcoes.registroOperacional ?? registroOperacionalNulo,
     metricas: opcoes.metricas ?? new MetricasBackendMemoria(),
     rateLimiter: opcoes.rateLimiter ?? new RateLimiterMemoria(Number.MAX_SAFE_INTEGER, 60_000),
@@ -74,6 +83,12 @@ export function criarComposicaoBackend(opcoes: OpcoesComposicaoBackend): Composi
     custoMaximoPorRequisicaoMicroUsd: opcoes.custoMaximoPorRequisicaoMicroUsd ?? 1,
     cicloVida: opcoes.cicloVida ?? { pronto: () => true, encerrando: () => false },
   };
+}
+
+export function composicaoRealtimeEstaPronta(composicao: ComposicaoBackend) {
+  return composicaoBackendEstaPronta(composicao)
+    && typeof composicao?.geradorSessaoRealtime?.gerar === 'function'
+    && composicao.geradorSessaoRealtime.disponivel !== false;
 }
 
 export function composicaoConversaEstaPronta(composicao: ComposicaoBackend) {

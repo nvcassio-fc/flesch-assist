@@ -64,7 +64,7 @@ describe('OrquestradorConversacionalOpenAI', () => {
                 type: 'function_call',
                 call_id: 'chamada-agenda-1',
                 name: 'agenda_listar',
-                arguments: '{}',
+                arguments: '{"periodo":"próxima semana"}',
                 status: 'completed',
               },
             ],
@@ -92,7 +92,7 @@ describe('OrquestradorConversacionalOpenAI', () => {
       sinal: new AbortController().signal,
     });
     expect(decisao).toMatchObject({
-      chamada: { id: 'chamada-agenda-1', nome: 'agenda_listar', argumentos: {} },
+      chamada: { id: 'chamada-agenda-1', nome: 'agenda_listar', argumentos: { periodo: 'próxima semana' } },
     });
     if (!('chamada' in decisao)) throw new Error('Chamada esperada.');
     const final = await decisao.concluir(
@@ -109,7 +109,7 @@ describe('OrquestradorConversacionalOpenAI', () => {
     expect(parametros[0]).toMatchObject({
       parallel_tool_calls: false,
       tool_choice: 'auto',
-      tools: [{ type: 'function', name: 'agenda_listar', strict: true }],
+      tools: [expect.objectContaining({ type: 'function', name: 'agenda_listar', strict: false, parameters: expect.objectContaining({ properties: { periodo: expect.objectContaining({ type: 'string' }) } }) })],
     });
     expect(parametros[1]).toMatchObject({ tool_choice: 'none' });
     expect(parametros[1].input).toEqual(

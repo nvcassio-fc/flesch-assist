@@ -21,7 +21,7 @@ export const NOMES_FERRAMENTAS_RESTAURADAS_V1 = Object.freeze([
 ] as const);
 
 export const FERRAMENTAS_CONVERSACIONAIS_V1: readonly DefinicaoFerramentaConversaV1[] = Object.freeze([
-  { nome: 'agenda_listar', descricao: 'Lista os compromissos de hoje no calendario local.', parametros: semArgumentos },
+  { nome: 'agenda_listar', descricao: 'Lista compromissos no período solicitado, resolvido pelo relógio e fuso do aparelho. Copie o período do usuário sem converter datas relativas. Sem período consulta hoje. Informe as datas e o período retornado, inclusive se vazio.', parametros: { type: 'object', properties: { periodo: { type: 'string', description: 'Expressão original: ontem, amanhã, sexta-feira, semana passada, próxima semana, próximos compromissos (de agora ao fim do 30º dia), data DD/MM/AAAA ou intervalo de 10 a 15 de setembro. Semana: segunda a domingo. Dia da semana sem qualificador: próxima ocorrência, incluindo hoje. Ano omitido: ano do aparelho. Não omita período explícito nem o substitua por hoje.' } }, required: [], additionalProperties: false } },
   { nome: 'agenda_criar', descricao: 'Cria um compromisso quando o usuario pediu explicitamente para agendar.', parametros: comandoObrigatorio },
   { nome: 'agenda_preparar_cancelamento', descricao: 'Localiza compromissos e prepara cancelamento sem efetiva-lo.', parametros: comandoObrigatorio },
   { nome: 'agenda_selecionar_cancelamento', descricao: 'Seleciona uma opcao de cancelamento previamente apresentada.', parametros: comandoObrigatorio },

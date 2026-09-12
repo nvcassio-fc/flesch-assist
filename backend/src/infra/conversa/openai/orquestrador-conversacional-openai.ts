@@ -99,7 +99,7 @@ export class OrquestradorConversacionalOpenAI
       name: ferramenta.nome,
       description: ferramenta.descricao,
       parameters: ferramenta.parametros,
-      strict: true,
+      strict: ferramenta.nome !== 'agenda_listar',
     }));
     const parametrosBase = {
       model: this.configuracao.modelo,

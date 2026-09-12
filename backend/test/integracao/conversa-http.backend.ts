@@ -38,7 +38,7 @@ async function postar(
 describe('rota conversacional paralela', () => {
   it('faz ida e volta de uma ferramenta local antes da resposta final', async () => {
     const orquestrador = new OrquestradorConversacionalFalso(async () => ({
-      chamada: { id: 'chamada-1', nome: 'agenda_listar', argumentos: {} },
+      chamada: { id: 'chamada-1', nome: 'agenda_listar', argumentos: { periodo: 'semana passada' } },
       concluir: async (resultado) => ({
         texto: `Resultado recebido: ${String(resultado.sucesso)}`,
       }),
@@ -47,7 +47,7 @@ describe('rota conversacional paralela', () => {
     const primeira = await postar(
       servidor.urlBase,
       'turno-agenda',
-      'O que tenho na agenda?',
+      'O que tive na agenda na semana passada?',
       { ferramentas: ['agenda_listar'] },
     );
     expect(primeira.status).toBe(200);
@@ -55,13 +55,13 @@ describe('rota conversacional paralela', () => {
     expect(chamada).toMatchObject({
       sucesso: true,
       tipo: 'chamar_ferramenta',
-      chamada: { id: 'chamada-1', nome: 'agenda_listar' },
+      chamada: { id: 'chamada-1', nome: 'agenda_listar', argumentos: { periodo: 'semana passada' } },
     });
 
     const segunda = await postar(
       servidor.urlBase,
       'turno-agenda',
-      'O que tenho na agenda?',
+      'O que tive na agenda na semana passada?',
       {
         ferramentas: ['agenda_listar'],
         resultadoFerramenta: {

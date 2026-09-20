@@ -1,6 +1,8 @@
 import {
   FERRAMENTAS_CONVERSACIONAIS_V1,
-  NOMES_FERRAMENTAS_RESTAURADAS_V1,
+  NOMES_FERRAMENTAS_EXECUTAVEIS_APP_V1,
+  ehFerramentaObdV1,
+  validarArgumentosFerramentaObdV1,
   VERSAO_CONTRATO_CONVERSA_V1,
   type ChamadaFerramentaConversaV1,
   type DefinicaoFerramentaConversaV1,
@@ -36,7 +38,7 @@ type TurnoPendente = {
   emExecucao: boolean;
 };
 
-const nomesRestaurados = new Set<string>(NOMES_FERRAMENTAS_RESTAURADAS_V1);
+const nomesExecutaveisApp = new Set<string>(NOMES_FERRAMENTAS_EXECUTAVEIS_APP_V1);
 const definicoesPorNome = new Map(
   FERRAMENTAS_CONVERSACIONAIS_V1.map((definicao) => [
     definicao.nome,
@@ -154,6 +156,15 @@ export class CasoDeUsoResponderConversa {
             contexto.idCorrelacao,
           );
         }
+        if (ehFerramentaObdV1(resultado.chamada.nome)
+          && !validarArgumentosFerramentaObdV1(resultado.chamada.nome, resultado.chamada.argumentos)) {
+          return erro(
+            'SERVICO_INDISPONIVEL',
+            'O orquestrador solicitou argumentos de ferramenta invalidos.',
+            true,
+            contexto.idCorrelacao,
+          );
+        }
         this.turnosPendentes.set(chaveTurno, {
           revisao: conversa.revisao,
           usuario,
@@ -198,7 +209,7 @@ export class CasoDeUsoResponderConversa {
       pendente.usuario.texto !== solicitacao.mensagem ||
       pendente.chamada.id !== resultado.chamadaId ||
       pendente.chamada.nome !== resultado.nome ||
-      !nomesRestaurados.has(resultado.nome)
+      !nomesExecutaveisApp.has(resultado.nome)
     ) {
       return erro(
         'REQUISICAO_INVALIDA',
@@ -291,7 +302,7 @@ function selecionarFerramentas(
   const definicoes: DefinicaoFerramentaConversaV1[] = [];
   for (const nome of nomes) {
     const definicao = definicoesPorNome.get(nome);
-    if (!nomesRestaurados.has(nome) || !definicao) return undefined;
+    if (!nomesExecutaveisApp.has(nome) || !definicao) return undefined;
     definicoes.push(definicao);
   }
   return Object.freeze(definicoes);

@@ -1,3 +1,4 @@
+import { INSTRUCOES_FERRAMENTAS_OBD_V1 } from '@flesch/contracts/conversa/v1';
 import type {
   Response,
   ResponseCreateParamsNonStreaming,
@@ -22,6 +23,7 @@ import { criarSafetyIdentifier } from '../../diagnostico/openai/safety-identifie
 export const INSTRUCOES_CONVERSA_V1 = `${INSTRUCOES_IDENTIDADE_FLESCH_ASSIST}
 
 Voce e um assistente de oficina automotiva. Responda em portugues brasileiro claro, com prudencia e sem inventar fatos.
+${INSTRUCOES_FERRAMENTAS_OBD_V1}
 Responda diretamente quando a pergunta nao exigir informacao externa, como calculos ou explicacoes gerais.
 Use as ferramentas fornecidas quando a resposta depender da agenda local, da data ou hora atual, ou do clima atual.
 Nunca invente compromissos, horario, localizacao, temperatura ou condicoes meteorologicas.
